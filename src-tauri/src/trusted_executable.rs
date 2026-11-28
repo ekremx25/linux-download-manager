@@ -4,9 +4,8 @@ use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Component, Path};
 
 pub(crate) fn current_uid() -> Result<u32, String> {
-    fs::metadata("/proc/self")
-        .map(|metadata| metadata.uid())
-        .map_err(|error| format!("Cannot identify application user: {error}"))
+    // SAFETY: getuid has no preconditions and cannot fail.
+    Ok(unsafe { libc::getuid() })
 }
 
 pub(crate) fn trusted_file(path: &Path, uid: u32, executable: bool) -> bool {
@@ -41,9 +40,16 @@ pub(crate) fn trusted_directory(path: &Path, uid: u32) -> bool {
             let mode = metadata.permissions().mode();
             // Root-owned sticky directories (e.g. /tmp) protect user-owned children.
             let protected_sticky = metadata.uid() == 0 && mode & 0o1000 != 0;
+            // macOS ships /Applications as root:admin 0775; only administrators,
+            // who could already replace the app, may write there.
+            let mac_applications = cfg!(target_os = "macos")
+                && parent == Path::new("/Applications")
+                && metadata.uid() == 0
+                && metadata.gid() == 80
+                && mode & 0o002 == 0;
             metadata.is_dir()
                 && (metadata.uid() == 0 || metadata.uid() == uid)
-                && (mode & 0o022 == 0 || protected_sticky)
+                && (mode & 0o022 == 0 || protected_sticky || mac_applications)
         })
 }
 

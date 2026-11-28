@@ -1,0 +1,190 @@
+/* macOS look. Every rule is scoped to html.platform-mac (set by platform.js),
+   so the Linux build keeps its own design untouched. */
+
+html.platform-mac {
+  --mac-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --accent: #007aff; --accent-2: #007aff; --accent-soft: rgba(0, 122, 255, .12); --accent-text: #fff;
+  --bg: #ffffff; --surface: #ffffff; --surface-2: #f5f5f7; --surface-3: #e5e5ea;
+  --text: #1d1d1f; --muted: #6e6e73; --border: rgba(0, 0, 0, .1);
+  --danger: #ff3b30; --warning: #ff9500; --success: #34c759;
+  --hover: rgba(0, 0, 0, .05); --selected: rgba(0, 0, 0, .08);
+  --radius-sm: 6px; --radius: 10px; --radius-lg: 12px;
+  --shadow: 0 12px 32px rgba(0, 0, 0, .14), 0 0 0 .5px rgba(0, 0, 0, .12);
+  --focus: 0 0 0 3px rgba(0, 122, 255, .35);
+}
+@media (prefers-color-scheme: dark) {
+  html.platform-mac {
+    --accent: #0a84ff; --accent-2: #0a84ff; --accent-soft: rgba(10, 132, 255, .22);
+    --bg: #1e1e1e; --surface: #1e1e1e; --surface-2: #2a2a2c; --surface-3: #3a3a3c;
+    --text: #f5f5f7; --muted: #98989d; --border: rgba(255, 255, 255, .1);
+    --danger: #ff453a; --warning: #ff9f0a; --success: #30d158;
+    --hover: rgba(255, 255, 255, .06); --selected: rgba(255, 255, 255, .1);
+    --shadow: 0 12px 32px rgba(0, 0, 0, .5), 0 0 0 .5px rgba(255, 255, 255, .12);
+    --focus: 0 0 0 3px rgba(10, 132, 255, .45);
+  }
+}
+
+html.platform-mac, html.platform-mac body,
+html.platform-mac button, html.platform-mac input,
+html.platform-mac select, html.platform-mac textarea {
+  font-family: var(--mac-font);
+  -webkit-font-smoothing: antialiased;
+}
+html.platform-mac body { font-size: 13px; }
+html.platform-mac ::selection { background: var(--accent-soft); }
+
+/* ---------- Main window: translucent sidebar + unified toolbar ---------- */
+html.platform-mac, html.platform-mac body.main-page { background: transparent; }
+html.platform-mac .main-page .app-shell {
+  grid-template: 52px minmax(0, 1fr) 26px / 210px minmax(0, 1fr);
+  grid-template-areas: "side title" "side main" "side status";
+}
+html.platform-mac .sidebar {
+  background: transparent;           /* NSVisualEffectView sidebar material shows through */
+  border-right: 1px solid var(--border);
+  padding: 52px 10px 12px;           /* room for the traffic lights */
+}
+html.platform-mac .sidebar-label {
+  font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none;
+  color: var(--muted); padding: 2px 8px; margin: 12px 0 3px;
+}
+html.platform-mac .sidebar-label:first-child { margin-top: 4px; }
+html.platform-mac .sidebar-divider { display: none; }
+html.platform-mac .category-group { gap: 1px; margin-top: 0; }
+html.platform-mac .category {
+  min-height: 28px; padding: 0 8px; gap: 6px; border-radius: 6px;
+  grid-template-columns: 20px 1fr auto;
+  font-size: 13px; color: var(--text);
+}
+html.platform-mac .category span { color: var(--accent); font-size: 13px; text-align: center; }
+html.platform-mac .category:hover { background: var(--hover); color: var(--text); }
+html.platform-mac .category.active { background: var(--selected); color: var(--text); }
+html.platform-mac .category.active strong { font-weight: 600; }
+html.platform-mac .category em { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+html.platform-mac .sidebar-hint { padding: 18px 8px 0; font-size: 11px; line-height: 1.7; }
+html.platform-mac kbd {
+  font-family: var(--mac-font); font-size: 11px; border: 0; padding: 1px 5px;
+  border-radius: 4px; background: var(--hover);
+}
+
+html.platform-mac .titlebar {
+  height: 52px; padding: 0 14px 0 20px; gap: 12px;
+  background: var(--surface); border-bottom: 1px solid var(--border);
+  -webkit-user-select: none; user-select: none;
+}
+html.platform-mac .brand { gap: 0; }
+html.platform-mac .brand-mark, html.platform-mac .titlebar .brand small { display: none; }
+html.platform-mac .titlebar .brand strong { font-size: 15px; font-weight: 700; }
+html.platform-mac .search {
+  width: 230px; height: 28px; padding: 0 8px; gap: 6px;
+  border: 1px solid transparent; border-radius: 7px; background: var(--surface-2); color: var(--muted);
+}
+html.platform-mac .search:focus-within { border-color: var(--accent); box-shadow: var(--focus); }
+html.platform-mac .search input:not([type=checkbox]):not([type=radio]),
+html.platform-mac .search input:focus {
+  padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  font-size: 13px; color: var(--text); height: 26px;
+}
+
+html.platform-mac .workspace { background: var(--surface); padding: 20px 22px; }
+html.platform-mac .statusbar {
+  background: var(--surface); font-size: 11px; padding: 0 16px; border-top: 1px solid var(--border);
+}
+
+html.platform-mac .page-heading { margin-bottom: 16px; }
+html.platform-mac .page-heading .eyebrow { display: none; }
+html.platform-mac .page-heading h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
+
+html.platform-mac .overview { gap: 10px; margin-bottom: 14px; }
+html.platform-mac .stat { border: 0; border-radius: 10px; background: var(--surface-2); padding: 12px 14px; gap: 4px; }
+html.platform-mac .stat > span { font-size: 11px; font-weight: 500; }
+html.platform-mac .stat strong { font-size: 22px; font-weight: 600; }
+
+html.platform-mac .toolbar { gap: 2px; }
+html.platform-mac .tool { font-size: 12px; padding: 5px 8px; border-radius: 6px; color: var(--text); }
+html.platform-mac .tool:hover:not(:disabled) { background: var(--hover); }
+
+/* ---------- Controls ---------- */
+html.platform-mac .button {
+  padding: 4px 12px; min-height: 26px; font-size: 13px; border-radius: 6px;
+  border: .5px solid var(--border); background: var(--surface);
+  box-shadow: 0 .5px 1px rgba(0, 0, 0, .12);
+}
+html.platform-mac .button:hover { filter: none; background: var(--surface-2); }
+html.platform-mac .button.primary {
+  border-color: transparent; background: var(--accent); color: #fff; font-weight: 500;
+}
+html.platform-mac .button.primary:hover { filter: none; background: color-mix(in srgb, var(--accent) 86%, #fff); }
+html.platform-mac .button.quiet { box-shadow: none; border-color: transparent; background: transparent; color: var(--accent); }
+html.platform-mac .button.quiet:hover { background: var(--hover); }
+html.platform-mac .button.danger { color: var(--danger); }
+html.platform-mac .page-heading > .button.primary { padding: 5px 14px; }
+
+html.platform-mac input:not([type=checkbox]):not([type=radio]),
+html.platform-mac select, html.platform-mac textarea {
+  border: .5px solid var(--border); border-radius: 6px; background: var(--surface);
+  padding: 5px 8px; font-size: 13px; box-shadow: inset 0 .5px 1px rgba(0, 0, 0, .06);
+}
+html.platform-mac input:focus, html.platform-mac select:focus, html.platform-mac textarea:focus {
+  border-color: var(--accent); box-shadow: var(--focus); outline: 0;
+}
+html.platform-mac input[type=checkbox] { accent-color: var(--accent); }
+
+/* ---------- Download list ---------- */
+html.platform-mac .download-surface {
+  margin-top: 12px; border: .5px solid var(--border); border-radius: 10px; background: var(--surface);
+}
+html.platform-mac .table-caption { padding: 12px 14px; }
+html.platform-mac .table-caption h2 { font-size: 13px; font-weight: 600; }
+html.platform-mac .table-caption p { font-size: 11px; }
+html.platform-mac .table-head {
+  min-height: 28px; font-size: 11px; font-weight: 500; background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+html.platform-mac .download-row { min-height: 52px; border-top: 0; padding: 0 12px; }
+html.platform-mac .table-body .download-row.item:nth-child(even) { background: var(--surface-2); }
+html.platform-mac .download-row.item:hover { background: var(--hover); }
+html.platform-mac .download-row.item.selected { background: var(--accent-soft); }
+html.platform-mac .file-icon { background: transparent; color: var(--accent); font-size: 20px; }
+html.platform-mac .file-name { font-weight: 500; }
+html.platform-mac .progress { height: 4px; background: var(--surface-3); }
+html.platform-mac .progress > i { background: var(--accent); }
+html.platform-mac .icon-button { border-radius: 6px; }
+html.platform-mac .icon-button:hover { background: var(--hover); }
+html.platform-mac .sort-button:hover { color: var(--text); }
+html.platform-mac .notice { border-radius: 8px; }
+html.platform-mac .selection-bar { background: var(--accent-soft); }
+html.platform-mac .empty-state { padding: 56px 20px; }
+html.platform-mac .empty-state > span { font-size: 40px; }
+html.platform-mac .empty-state h2 { font-size: 17px; font-weight: 600; }
+
+html.platform-mac .settings-panel {
+  border: .5px solid var(--border); border-radius: 10px; background: var(--surface-2); padding: 16px;
+}
+
+/* Context menu: translucent macOS menu */
+html.platform-mac .context-menu {
+  padding: 5px; border-radius: 8px; border: .5px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow: var(--shadow);
+}
+html.platform-mac .context-menu button { padding: 4px 10px; border-radius: 4px; font-size: 13px; }
+html.platform-mac .context-menu button:hover,
+html.platform-mac .context-menu button:focus-visible { background: var(--accent); color: #fff; box-shadow: none; }
+
+/* ---------- Secondary windows keep the native title bar ---------- */
+html.platform-mac .dialog-page { padding: 0; background: var(--surface); }
+html.platform-mac .dialog-card { height: 100vh; border: 0; border-radius: 0; box-shadow: none; }
+html.platform-mac .dialog-header { padding: 14px 20px; }
+html.platform-mac .dialog-header .brand-mark { display: none; }
+html.platform-mac .dialog-header h1 { font-size: 15px; font-weight: 600; }
+/* The native window already has close/minimize buttons. */
+html.platform-mac .dialog-header #close,
+html.platform-mac .dialog-header .window-actions { display: none; }
+html.platform-mac .dialog-actions { padding: 12px 20px; background: var(--surface-2); }
+html.platform-mac .metadata-summary { border-radius: 8px; border: .5px solid var(--border); }
+html.platform-mac .tabs { border-radius: 7px; padding: 2px; }
+html.platform-mac .tab { padding: 4px 12px; border-radius: 5px; font-size: 12px; }
+html.platform-mac .delete-confirm { border-radius: 12px; }
+html.platform-mac .delete-dialog-actions button { border-radius: 6px; min-height: 28px; padding: 4px 14px; }

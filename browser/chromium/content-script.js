@@ -1,3 +1,4 @@
+const LDM_NAME = /Macintosh|Mac OS X/.test(globalThis.navigator?.userAgent || "") ? "Mac Download Manager" : "Linux Download Manager";
 const DOWNLOADABLE_EXTENSIONS = new Set([
   "7z",
   "apk",
@@ -243,7 +244,7 @@ function bootstrap() {
 
     clearCaptureTimeout();
     showToast(
-      message.message || "Linux Download Manager returned an unknown response.",
+      message.message || `${LDM_NAME} returned an unknown response.`,
       message.tone || "info"
     );
   });
@@ -332,7 +333,7 @@ function attachPlayerButton(button, anchor) {
   button.removeAttribute("style");
   button.classList.add("ldm-player-toolbar");
   button.textContent = "↓ Download video  ·  LDM";
-  button.setAttribute("aria-label", "Download video with Linux Download Manager");
+  button.setAttribute("aria-label", `Download video with ${LDM_NAME}`);
   document.documentElement.appendChild(button);
   siteDownloadButtons.set(anchor, button);
   placeAbovePlayer(button, anchor);
@@ -348,7 +349,7 @@ function createHoverButton() {
   hoverButton.type = "button";
   hoverButton.className = "ldm-hover-button";
   hoverButton.textContent = "↓ Download video  ·  LDM";
-  hoverButton.title = "Download with Linux Download Manager";
+  hoverButton.title = `Download with ${LDM_NAME}`;
   hoverButton.hidden = true;
   hoverButton.addEventListener("click", handleHoverButtonClick);
   document.documentElement.appendChild(hoverButton);
@@ -586,7 +587,7 @@ function resolveSourcePageUrl(candidate) {
 async function triggerCaptureWithFormat(candidate, format, outputContainer) {
   const audioLanguage=await selectedAudioLanguage();
   if(/(^|\.)youtube\.com$/.test(location.hostname)&&!location.pathname.startsWith('/shorts/')&&!audioLanguage){showToast('Seçili ses dili okunamadı. YouTube ses parçasını seçip sayfayı yenileyerek tekrar dene.','error');return;}
-  showToast("Sending download to Linux Download Manager...", "info");
+  showToast(`Sending download to ${LDM_NAME}...`, "info");
   armCaptureTimeout();
 
   const sourcePageUrl = resolveSourcePageUrl(candidate);
@@ -1203,7 +1204,7 @@ function injectRedditButtons() {
           || post.querySelector("h1, h3, [data-testid='post-title']")?.textContent?.trim()
           || document.title;
 
-        showToast("Sending download to Linux Download Manager...", "info");
+        showToast(`Sending download to ${LDM_NAME}...`, "info");
         armCaptureTimeout();
         sendExtensionMessage({
           type: "capture-download",
@@ -1222,7 +1223,7 @@ function injectRedditButtons() {
             showToast(response?.error ?? "Download failed.", "error");
             return;
           }
-          showToast("Download sent to Linux Download Manager", "success");
+          showToast(`Download sent to ${LDM_NAME}`, "success");
         });
       } else {
         showToast("Video URL not found.", "error");
@@ -1645,7 +1646,7 @@ function collectOverlayContainers(mediaElement, preferredContainer = null) {
 }
 
 function showToast(message, tone = "info") {
-  if (tone === 'success' || message === 'Sending download to Linux Download Manager...') return;
+  if (tone === 'success' || message === `Sending download to ${LDM_NAME}...`) return;
   if (!toastRoot) {
     return;
   }

@@ -2,22 +2,22 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Linux Download Manager</title><link rel="stylesheet" href="styles.css">
+  <title>Linux Download Manager</title><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="mac.css"><script src="platform.js"></script>
 </head>
 <body class="main-page">
 <div class="app-shell">
-  <header class="titlebar">
-    <div class="brand"><span class="brand-mark" aria-hidden="true">↓</span><div><strong>Linux Download Manager</strong><small>All your downloads in one place.</small></div></div>
+  <header class="titlebar" data-mac-drag>
+    <div class="brand" data-mac-drag><span class="brand-mark" aria-hidden="true">↓</span><div data-mac-drag><strong data-product-name data-mac-drag>Linux Download Manager</strong><small>All your downloads in one place.</small></div></div>
     <label class="search"><span aria-hidden="true">⌕</span><input id="search-input" type="search" placeholder="Search by file name…" aria-label="Search downloads"></label>
   </header>
   <aside class="sidebar" aria-label="Download categories">
-    <p class="sidebar-label">LIBRARY</p>
+    <p class="sidebar-label">Library</p>
     <button class="category active" data-filter="all"><span>▤</span><strong>All files</strong><em id="count-all">0</em></button>
     <button class="category" data-filter="active"><span>↓</span>Downloading</button>
     <button class="category" data-filter="paused"><span>Ⅱ</span>Paused</button>
     <button class="category" data-filter="failed"><span>!</span>Failed</button>
     <button class="category" data-filter="finished"><span>✓</span>Completed</button>
-    <div class="sidebar-divider"></div><p class="sidebar-label">FILE TYPE</p>
+    <div class="sidebar-divider"></div><p class="sidebar-label">File type</p>
     <div class="category-group" id="category-list">
       <button class="category" data-filter="video"><span>▷</span>Videos</button>
       <button class="category" data-filter="music"><span>♫</span>Music</button>

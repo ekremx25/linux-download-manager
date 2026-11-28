@@ -148,9 +148,19 @@ fn desktop_binary_path() -> Result<PathBuf, String> {
     select_desktop_binary(package_sibling.as_deref(), &data, &fixed_install_paths(&home), trusted_executable::current_uid()?)
 }
 
+#[cfg(not(target_os = "macos"))]
 fn fixed_install_paths(home: &Path) -> Vec<PathBuf> {
     [home.join(".local/bin"), PathBuf::from("/usr/local/bin"), PathBuf::from("/usr/bin")]
         .into_iter().map(|directory| directory.join("linux-download-manager")).collect()
+}
+
+/// The app registers its exact bundle path at startup; these cover a fresh
+/// install that has not been opened yet.
+#[cfg(target_os = "macos")]
+fn fixed_install_paths(home: &Path) -> Vec<PathBuf> {
+    let bundle = format!("{}.app/Contents/MacOS/linux-download-manager", linux_download_manager::PRODUCT_NAME);
+    [PathBuf::from("/Applications"), home.join("Applications")]
+        .into_iter().map(|directory| directory.join(&bundle)).collect()
 }
 
 fn select_desktop_binary(
@@ -180,6 +190,35 @@ fn select_desktop_binary(
         .ok_or_else(|| "LDM executable is missing or unsafe. Reinstall LDM or launch your AppImage once to register its exact path.".into())
 }
 
+#[cfg(target_os = "macos")]
+fn is_desktop_app_running() -> Result<bool, String> {
+    // libproc: list every pid and compare its executable path.
+    let count = unsafe { libc::proc_listallpids(std::ptr::null_mut(), 0) };
+    if count <= 0 {
+        return Err("failed to list processes".into());
+    }
+    let mut pids = vec![0 as libc::pid_t; count as usize + 64];
+    let bytes = (pids.len() * std::mem::size_of::<libc::pid_t>()) as libc::c_int;
+    let filled = unsafe { libc::proc_listallpids(pids.as_mut_ptr().cast(), bytes) };
+    if filled <= 0 {
+        return Err("failed to list processes".into());
+    }
+    let mut buffer = vec![0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
+    for &pid in pids.iter().take(filled as usize) {
+        if pid <= 0 {
+            continue;
+        }
+        let length = unsafe {
+            libc::proc_pidpath(pid, buffer.as_mut_ptr().cast(), buffer.len() as u32)
+        };
+        if length > 0 && cmdline_contains_desktop_binary(&buffer[..length as usize]) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+#[cfg(not(target_os = "macos"))]
 fn is_desktop_app_running() -> Result<bool, String> {
     let proc_dir = Path::new("/proc");
     let entries =

@@ -13,6 +13,98 @@ const EXTENSION_FILES: [&str; 9] = [
     "popup.html", "popup.js", "popup.css",
 ];
 
+/// User-visible product name; extension folders and messages use it.
+pub const PRODUCT_NAME: &str = if cfg!(target_os = "macos") {
+    "Mac Download Manager"
+} else {
+    "Linux Download Manager"
+};
+
+/// Per-user profile roots of Chromium-family browsers, with yt-dlp's browser name.
+pub(crate) fn chromium_browser_roots(home: &Path) -> Vec<(&'static str, PathBuf)> {
+    #[cfg(target_os = "macos")]
+    let roots: &[(&str, &str)] = &[
+        ("chrome", "Library/Application Support/Google/Chrome"),
+        ("chromium", "Library/Application Support/Chromium"),
+        ("brave", "Library/Application Support/BraveSoftware/Brave-Browser"),
+        ("edge", "Library/Application Support/Microsoft Edge Dev"),
+        ("edge", "Library/Application Support/Microsoft Edge"),
+        ("vivaldi", "Library/Application Support/Vivaldi"),
+    ];
+    #[cfg(not(target_os = "macos"))]
+    let roots: &[(&str, &str)] = &[
+        ("chrome", ".config/google-chrome"),
+        ("chromium", ".config/chromium"),
+        ("brave", ".config/BraveSoftware/Brave-Browser"),
+        ("edge", ".config/microsoft-edge-dev"),
+        ("edge", ".config/microsoft-edge"),
+        ("vivaldi", ".config/vivaldi"),
+    ];
+    roots.iter().map(|(name, path)| (*name, home.join(path))).collect()
+}
+
+/// Firefox's per-user profile directory (contains profiles.ini).
+pub(crate) fn firefox_profile_root(home: &Path) -> PathBuf {
+    if cfg!(target_os = "macos") {
+        home.join("Library/Application Support/Firefox")
+    } else {
+        home.join(".mozilla/firefox")
+    }
+}
+
+fn firefox_native_host_dir(home: &Path) -> PathBuf {
+    if cfg!(target_os = "macos") {
+        home.join("Library/Application Support/Mozilla/NativeMessagingHosts")
+    } else {
+        home.join(".mozilla/native-messaging-hosts")
+    }
+}
+
+/// Directories searched for yt-dlp, FFmpeg and JavaScript runtimes. Apps started
+/// from Finder inherit a minimal PATH, so Homebrew and the bundled helpers are added.
+pub(crate) fn tool_search_path(home: &Path) -> std::ffi::OsString {
+    let mut directories: Vec<PathBuf> = Vec::new();
+    if cfg!(target_os = "macos") {
+        // Helpers the app downloaded itself (see tools_installer).
+        if let Ok(data) = resolve_app_data_dir() {
+            directories.push(data.join("bin"));
+        }
+        if let Some(resources) = env::current_exe().ok()
+            .and_then(|exe| exe.parent().map(|dir| dir.join("../Resources/bin")))
+        {
+            directories.push(resources);
+        }
+    }
+    directories.push(home.join(".local/bin"));
+    if cfg!(target_os = "macos") {
+        directories.push(PathBuf::from("/opt/homebrew/bin"));
+    }
+    directories.extend(["/usr/local/bin", "/usr/bin", "/bin"].map(PathBuf::from));
+    env::join_paths(directories).unwrap_or_default()
+}
+
+/// On macOS, make child processes (yt-dlp, FFmpeg) find tools even when the app
+/// was opened from Finder or the Dock. Call once at startup, before threads exist.
+pub fn prepare_process_environment() {
+    #[cfg(target_os = "macos")]
+    if let Some(home) = env::var_os("HOME") {
+        let mut combined = tool_search_path(Path::new(&home));
+        if let Some(existing) = env::var_os("PATH") {
+            combined.push(":");
+            combined.push(existing);
+        }
+        // SAFETY: called from main before any other thread starts.
+        unsafe { env::set_var("PATH", combined) };
+    }
+    // OpenSSL-based helpers (the downloaded FFmpeg) do not know where macOS keeps
+    // its CA bundle; without it every HTTPS stream fails certificate checks.
+    #[cfg(target_os = "macos")]
+    if env::var_os("SSL_CERT_FILE").is_none() && Path::new("/etc/ssl/cert.pem").is_file() {
+        // SAFETY: as above, still single-threaded.
+        unsafe { env::set_var("SSL_CERT_FILE", "/etc/ssl/cert.pem") };
+    }
+}
+
 pub fn package_firefox_extension(
     firefox_dir: impl AsRef<Path>,
     output_zip: impl AsRef<Path>,
@@ -38,6 +130,12 @@ pub fn package_firefox_extension(
 }
 
 pub fn resolve_app_data_dir() -> Result<PathBuf, String> {
+    #[cfg(target_os = "macos")]
+    {
+        let home = env::var("HOME").map_err(|_| "HOME environment variable is missing".to_string())?;
+        return Ok(PathBuf::from(home).join("Library/Application Support/mac-download-manager"));
+    }
+    #[cfg(not(target_os = "macos"))]
     let base = match env::var("XDG_DATA_HOME") {
         Ok(value) => PathBuf::from(value),
         Err(_) => {
@@ -45,12 +143,16 @@ pub fn resolve_app_data_dir() -> Result<PathBuf, String> {
             PathBuf::from(home).join(".local").join("share")
         }
     };
-    let data = base.join("linux-download-manager");
-    migrate_legacy_data_dir(&base.join("linux-download-manager-custom"), &data);
-    Ok(data)
+    #[cfg(not(target_os = "macos"))]
+    {
+        let data = base.join("linux-download-manager");
+        migrate_legacy_data_dir(&base.join("linux-download-manager-custom"), &data);
+        Ok(data)
+    }
 }
 
 /// Earlier releases kept history under a "-custom" folder; adopt it once.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
 fn migrate_legacy_data_dir(legacy: &Path, data: &Path) {
     if !data.exists() && legacy.is_dir() && !legacy.is_symlink() {
         let _ = fs::rename(legacy, data);
@@ -64,7 +166,9 @@ pub fn resolve_default_download_dir() -> Result<PathBuf, String> {
     // XDG user directories. `xdg-user-dir DOWNLOAD` is the canonical answer,
     // but the file is read directly so startup never depends on that binary
     // being installed.
-    if let Ok(contents) = fs::read_to_string(home_path.join(".config").join("user-dirs.dirs")) {
+    if cfg!(target_os = "linux")
+        && let Ok(contents) = fs::read_to_string(home_path.join(".config").join("user-dirs.dirs"))
+    {
         for line in contents.lines() {
             let Some(raw) = line.trim().strip_prefix("XDG_DOWNLOAD_DIR=") else {
                 continue;
@@ -111,9 +215,14 @@ pub fn run_first_time_setup() -> Result<(), String> {
     if !trusted_directory(&app_data, uid) {
         return Err("Application data directory has unsafe ownership or permissions".into());
     }
-    if let Some(image) = env::var_os("APPIMAGE").map(PathBuf::from) {
+    let launcher = if cfg!(target_os = "macos") {
+        Some(executable.clone())
+    } else {
+        env::var_os("APPIMAGE").map(PathBuf::from)
+    };
+    if let Some(image) = launcher {
         if !trusted_file(&image, uid, true) {
-            return Err("Cannot register an unsafe or non-executable AppImage".into());
+            return Err("Cannot register an unsafe or non-executable launcher".into());
         }
         let registration = app_data.join(".appimage_path");
         let bytes = image.as_os_str().as_encoded_bytes();
@@ -172,20 +281,16 @@ fn setup_at(
     install_browser_extension(exe_dir, app_data, home)?;
     install_firefox_native_host(home, &installed_native_host)?;
 
-    let extension_id = detect_extension_id(&home.to_string_lossy());
+    let extension_id = detect_extension_id(home);
     let manifest = serde_json::json!({
         "name": "com.eko.linuxdownloadmanager",
-        "description": "Native messaging bridge for Linux Download Manager",
+        "description": format!("Native messaging bridge for {PRODUCT_NAME}"),
         "path": installed_native_host.to_string_lossy(),
         "type": "stdio",
         "allowed_origins": [format!("chrome-extension://{extension_id}/")]
     });
     let manifest_json = serde_json::to_vec_pretty(&manifest).map_err(|error| error.to_string())?;
-    for browser in [
-        ".config/google-chrome", ".config/chromium", ".config/BraveSoftware/Brave-Browser",
-        ".config/microsoft-edge-dev", ".config/microsoft-edge", ".config/vivaldi",
-    ] {
-        let profile = home.join(browser);
+    for (_, profile) in chromium_browser_roots(home) {
         if profile.is_dir() {
             let directory = profile.join("NativeMessagingHosts");
             fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
@@ -229,11 +334,11 @@ fn write_atomic(destination: &Path, contents: &[u8], executable: bool) -> Result
 
 fn install_firefox_native_host(home: &Path, native_host: &Path) -> Result<(), String> {
     // Register locally without probing or launching a browser process.
-    let firefox_dir = home.join(".mozilla/native-messaging-hosts");
+    let firefox_dir = firefox_native_host_dir(home);
     fs::create_dir_all(&firefox_dir).map_err(|error| error.to_string())?;
     let manifest = serde_json::json!({
         "name": "com.eko.linuxdownloadmanager",
-        "description": "Native messaging bridge for Linux Download Manager",
+        "description": format!("Native messaging bridge for {PRODUCT_NAME}"),
         "path": native_host.to_string_lossy(),
         "type": "stdio",
         "allowed_extensions": ["ldm-bridge@ekremx25.github.io"]
@@ -241,18 +346,9 @@ fn install_firefox_native_host(home: &Path, native_host: &Path) -> Result<(), St
     write_atomic(&firefox_dir.join("com.eko.linuxdownloadmanager.json"), manifest.to_string().as_bytes(), false)
 }
 
-fn detect_extension_id(home: &str) -> String {
-    let browser_dirs = [
-        format!("{home}/.config/google-chrome/NativeMessagingHosts"),
-        format!("{home}/.config/chromium/NativeMessagingHosts"),
-        format!("{home}/.config/BraveSoftware/Brave-Browser/NativeMessagingHosts"),
-        format!("{home}/.config/microsoft-edge-dev/NativeMessagingHosts"),
-        format!("{home}/.config/microsoft-edge/NativeMessagingHosts"),
-        format!("{home}/.config/vivaldi/NativeMessagingHosts"),
-    ];
-
-    for dir in &browser_dirs {
-        let manifest_path = format!("{dir}/com.eko.linuxdownloadmanager.json");
+fn detect_extension_id(home: &Path) -> String {
+    for (_, root) in chromium_browser_roots(home) {
+        let manifest_path = root.join("NativeMessagingHosts/com.eko.linuxdownloadmanager.json");
         if let Ok(content) = fs::read_to_string(&manifest_path)
             && let Some(start) = content.find("chrome-extension://")
         {
@@ -274,7 +370,7 @@ fn install_browser_extension(exe_dir: &Path, app_data: &Path, home: &Path) -> Re
     // ("Load unpacked" in chrome://extensions), not buried under ~/.local/share.
     let ext_dest = PathBuf::from(home)
         .join("Documents")
-        .join("Linux Download Manager Extension");
+        .join(format!("{PRODUCT_NAME} Extension"));
     let ext_marker = app_data.join(".extension_installed");
 
     // Tauri's AppImage bundler puts resource files under
@@ -283,6 +379,8 @@ fn install_browser_extension(exe_dir: &Path, app_data: &Path, home: &Path) -> Re
     // Older Tauri builds and `cargo tauri dev` put resources next to the
     // binary at `_up_/browser/chromium`, so we check several candidates.
     let mut candidates: Vec<PathBuf> = vec![
+        // macOS app bundle: Contents/MacOS/<binary> -> Contents/Resources/_up_/...
+        exe_dir.join("../Resources/_up_/browser/chromium"),
         exe_dir.join("_up_/browser/chromium"),
         exe_dir.join("../resources/browser/chromium"),
     ];
@@ -304,7 +402,7 @@ fn install_browser_extension(exe_dir: &Path, app_data: &Path, home: &Path) -> Re
         Some(source) => source,
         None => {
             // The per-user installer has already published these payloads.
-            let firefox_dest = home.join("Documents/Linux Download Manager Firefox Extension");
+            let firefox_dest = home.join(format!("Documents/{PRODUCT_NAME} Firefox Extension"));
             let uid = current_uid()?;
             if !EXTENSION_FILES.iter().all(|name| {
                 trusted_file(&ext_dest.join(name), uid, false)
@@ -314,7 +412,7 @@ fn install_browser_extension(exe_dir: &Path, app_data: &Path, home: &Path) -> Re
             }
             package_firefox_extension(
                 &firefox_dest,
-                home.join("Documents/Linux Download Manager Firefox Extension.zip"),
+                home.join(format!("Documents/{PRODUCT_NAME} Firefox Extension.zip")),
             )?;
             return write_atomic(&ext_marker, ext_dest.as_os_str().as_encoded_bytes(), false);
         }
@@ -327,7 +425,7 @@ fn install_browser_extension(exe_dir: &Path, app_data: &Path, home: &Path) -> Re
 
     let manifest_source = source_dir.parent().ok_or("Browser resource directory is missing")?
         .join("firefox/manifest.json");
-    let firefox_dest = home.join("Documents/Linux Download Manager Firefox Extension");
+    let firefox_dest = home.join(format!("Documents/{PRODUCT_NAME} Firefox Extension"));
     fs::create_dir_all(&firefox_dest).map_err(|error| error.to_string())?;
     for name in EXTENSION_FILES {
         let source = if name == "manifest.json" { manifest_source.clone() } else { source_dir.join(name) };
@@ -336,14 +434,14 @@ fn install_browser_extension(exe_dir: &Path, app_data: &Path, home: &Path) -> Re
     }
     package_firefox_extension(
         &firefox_dest,
-        home.join("Documents/Linux Download Manager Firefox Extension.zip"),
+        home.join(format!("Documents/{PRODUCT_NAME} Firefox Extension.zip")),
     )?;
     // Do not launch browsers or modal helper processes from startup.
     eprintln!("Browser extension files: {}", ext_dest.display());
     write_atomic(&ext_marker, ext_dest.as_os_str().as_encoded_bytes(), false)
 }
 
-fn tool_on_path(name: &str, path: &std::ffi::OsStr, uid: u32) -> Option<PathBuf> {
+pub(crate) fn tool_on_path(name: &str, path: &std::ffi::OsStr, uid: u32) -> Option<PathBuf> {
     env::split_paths(path).map(|directory| directory.join(name))
         .find(|candidate| trusted_file(candidate, uid, true))
 }
@@ -510,11 +608,11 @@ mod tests {
         assert_eq!(fs::read_to_string(home.join(".config/yt-dlp/config")).unwrap(),
             "--js-runtimes custom\n--mtime\n# preserve\n");
         assert_eq!(fs::read_to_string(fixture.path.join("tools/yt-dlp.probes")).unwrap().trim(), home.to_str().unwrap());
-        assert!(home.join("Documents/Linux Download Manager Extension/popup.js").is_file());
-        assert!(home.join("Documents/Linux Download Manager Firefox Extension.zip").is_file());
-        let manifest: serde_json::Value = serde_json::from_slice(&fs::read(home.join(
-            ".mozilla/native-messaging-hosts/com.eko.linuxdownloadmanager.json"
-        )).unwrap()).unwrap();
+        assert!(home.join(format!("Documents/{PRODUCT_NAME} Extension/popup.js")).is_file());
+        assert!(home.join(format!("Documents/{PRODUCT_NAME} Firefox Extension.zip")).is_file());
+        let manifest: serde_json::Value = serde_json::from_slice(&fs::read(
+            firefox_native_host_dir(&home).join("com.eko.linuxdownloadmanager.json")
+        ).unwrap()).unwrap();
         assert_eq!(manifest["allowed_extensions"][0], "ldm-bridge@ekremx25.github.io");
         let installed = fixture.path.join("data/bin/browser_native_host");
         assert!(trusted_file(&installed, current_uid().unwrap(), true));
@@ -562,9 +660,9 @@ mod tests {
         setup(&fixture).unwrap();
         assert_eq!(fs::read(&installed).unwrap(), previous);
         assert!(fixture.path.join("data/.setup_done").is_file());
-        assert!(fixture.path.join("home/Documents/Linux Download Manager Firefox Extension.zip").is_file());
+        assert!(fixture.path.join(format!("home/Documents/{PRODUCT_NAME} Firefox Extension.zip")).is_file());
         fs::remove_file(fixture.path.join("data/.setup_done")).unwrap();
-        fs::remove_file(fixture.path.join("home/Documents/Linux Download Manager Extension/popup.js")).unwrap();
+        fs::remove_file(fixture.path.join(format!("home/Documents/{PRODUCT_NAME} Extension/popup.js"))).unwrap();
         assert!(setup(&fixture).unwrap_err().contains("Bundled browser extension is missing"));
         assert!(!fixture.path.join("data/.setup_done").exists());
     }

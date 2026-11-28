@@ -36,13 +36,13 @@ fn path_to_string(path: &std::path::Path) -> String {
 
 // Open each component relative to a held directory, never following symlinks.
 // Permissions are changed through file descriptors, not attacker-replaceable paths.
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 fn private_directory(path: &std::path::Path) -> Result<std::fs::File, String> {
-    use std::os::fd::AsRawFd;
-    use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
+    use std::ffi::CString;
+    use std::os::fd::{AsRawFd, FromRawFd};
+    use std::os::unix::ffi::OsStrExt;
+    use std::os::unix::fs::PermissionsExt;
     use std::path::Component;
-    const O_DIRECTORY: i32 = 0o200000;
-    const O_NOFOLLOW: i32 = 0o400000;
     let absolute = if path.is_absolute() {
         path.to_path_buf()
     } else {
@@ -57,17 +57,30 @@ fn private_directory(path: &std::path::Path) -> Result<std::fs::File, String> {
             _ => return Err("App data path must not contain parent components".into()),
         };
         child_seen = true;
-        let child = PathBuf::from(format!("/proc/self/fd/{}", directory.as_raw_fd())).join(name);
-        match std::fs::DirBuilder::new().mode(0o700).create(&child) {
-            Ok(()) => {}
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-            Err(e) => return Err(format!("failed to create private directory: {e}")),
+        let name = CString::new(name.as_bytes())
+            .map_err(|_| "App data path must not contain NUL bytes".to_string())?;
+        // SAFETY: `directory` is an open descriptor and `name` is NUL-terminated.
+        if unsafe { libc::mkdirat(directory.as_raw_fd(), name.as_ptr(), 0o700) } != 0 {
+            let error = std::io::Error::last_os_error();
+            if error.kind() != std::io::ErrorKind::AlreadyExists {
+                return Err(format!("failed to create private directory: {error}"));
+            }
         }
-        directory = std::fs::OpenOptions::new()
-            .read(true)
-            .custom_flags(O_DIRECTORY | O_NOFOLLOW)
-            .open(child)
-            .map_err(|e| format!("failed to open private directory: {e}"))?;
+        // SAFETY: as above; the returned descriptor is owned by the new File.
+        let fd = unsafe {
+            libc::openat(
+                directory.as_raw_fd(),
+                name.as_ptr(),
+                libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+            )
+        };
+        if fd < 0 {
+            return Err(format!(
+                "failed to open private directory: {}",
+                std::io::Error::last_os_error()
+            ));
+        }
+        directory = unsafe { std::fs::File::from_raw_fd(fd) };
     }
     if !child_seen {
         return Err("App data directory cannot be the filesystem root".into());
@@ -78,17 +91,41 @@ fn private_directory(path: &std::path::Path) -> Result<std::fs::File, String> {
     Ok(directory)
 }
 
+/// A path that resolves to `name` inside the held directory descriptor.
 #[cfg(target_os = "linux")]
+fn anchored_path(directory: &std::fs::File, name: &std::ffi::OsStr) -> Result<PathBuf, String> {
+    use std::os::fd::AsRawFd;
+    Ok(PathBuf::from(format!("/proc/self/fd/{}", directory.as_raw_fd())).join(name))
+}
+
+/// macOS has no /proc; F_GETPATH returns the current path of the held directory,
+/// whose components were all opened with O_NOFOLLOW above.
+#[cfg(target_os = "macos")]
+fn anchored_path(directory: &std::fs::File, name: &std::ffi::OsStr) -> Result<PathBuf, String> {
+    use std::os::fd::AsRawFd;
+    use std::os::unix::ffi::OsStrExt;
+    let mut buffer = vec![0u8; libc::PATH_MAX as usize];
+    // SAFETY: F_GETPATH writes at most PATH_MAX bytes into `buffer`.
+    if unsafe { libc::fcntl(directory.as_raw_fd(), libc::F_GETPATH, buffer.as_mut_ptr()) } != 0 {
+        return Err(format!(
+            "failed to resolve app data directory: {}",
+            std::io::Error::last_os_error()
+        ));
+    }
+    let length = buffer.iter().position(|&b| b == 0).unwrap_or(buffer.len());
+    Ok(PathBuf::from(std::ffi::OsStr::from_bytes(&buffer[..length])).join(name))
+}
+
+#[cfg(unix)]
 fn private_database(path: &std::path::Path) -> Result<(), String> {
     use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
-    const O_NOFOLLOW: i32 = 0o400000;
     let file = std::fs::OpenOptions::new()
         .read(true)
         .write(true)
         .create(true)
         .truncate(false)
         .mode(0o600)
-        .custom_flags(O_NOFOLLOW)
+        .custom_flags(libc::O_NOFOLLOW)
         .open(path)
         .map_err(|e| format!("failed to open private database file: {e}"))?;
     let metadata = file.metadata().map_err(|e| e.to_string())?;
@@ -99,19 +136,18 @@ fn private_database(path: &std::path::Path) -> Result<(), String> {
         .map_err(|e| format!("failed to protect database file: {e}"))
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 fn open_private_database(_: &std::path::Path) -> Result<(std::fs::File, Connection), String> {
-    Err("Private database storage is supported on Linux only".into())
+    Err("Private database storage is supported on Linux and macOS only".into())
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 fn open_private_database(db_path: &std::path::Path) -> Result<(std::fs::File, Connection), String> {
-    use std::os::fd::AsRawFd;
     let parent = db_path.parent().filter(|p| !p.as_os_str().is_empty())
         .unwrap_or_else(|| std::path::Path::new("."));
     let directory = private_directory(parent)?;
     let name = db_path.file_name().ok_or("Database file name is missing")?;
-    let anchored = PathBuf::from(format!("/proc/self/fd/{}", directory.as_raw_fd())).join(name);
+    let anchored = anchored_path(&directory, name)?;
     private_database(&anchored)?;
     for suffix in ["-journal", "-wal", "-shm"] {
         let mut sibling = anchored.as_os_str().to_os_string();
@@ -123,7 +159,7 @@ fn open_private_database(db_path: &std::path::Path) -> Result<(std::fs::File, Co
             Err(e) => return Err(format!("failed to inspect database sidecar: {e}")),
         }
     }
-    // The proc descriptor path intentionally resolves our held directory;
+    // The anchored path resolves our held directory;
     // untrusted components and final files were opened with O_NOFOLLOW above.
     let connection = Connection::open_with_flags(&anchored,
         rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX)
@@ -637,7 +673,7 @@ mod category_tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     #[test]
     fn private_storage_restricts_new_and_existing_directory_and_database_modes() {
         use std::os::unix::fs::PermissionsExt;
@@ -657,7 +693,7 @@ mod category_tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     #[test]
     fn private_storage_rejects_symlinked_directory_database_and_sidecar_without_touching_targets() {
         use std::os::unix::fs::{symlink, PermissionsExt};
@@ -689,7 +725,7 @@ mod category_tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     #[test]
     fn private_storage_rejects_hardlinked_database_without_chmod_of_the_other_link() {
         use std::os::unix::fs::PermissionsExt;

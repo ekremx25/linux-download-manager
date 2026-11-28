@@ -1460,7 +1460,7 @@ impl DownloadService {
             bandwidth_limit_kbps,
             http_headers,
         } = options;
-        let ytdlp_path = resolve_ytdlp_path().ok_or("yt-dlp is not available")?;
+        let ytdlp_path = resolve_ytdlp_path().ok_or_else(ytdlp_missing_message)?;
 
         on_started(0, None, 1)?;
 
@@ -2150,25 +2150,16 @@ fn parse_range(headers: &HeaderMap) -> Result<(u64, u64, u64), String> {
 }
 
 fn detect_browser_for_cookies() -> &'static str {
-    let home = std::env::var("HOME").unwrap_or_default();
-    let candidates: &[(&str, &str)] = &[
-        ("chrome", ".config/google-chrome"),
-        ("chromium", ".config/chromium"),
-        ("brave", ".config/BraveSoftware/Brave-Browser"),
-        ("vivaldi", ".config/vivaldi"),
-        ("edge", ".config/microsoft-edge"),
-        ("firefox", ".mozilla/firefox"),
-    ];
-    for (name, path) in candidates {
-        let full_path = format!("{home}/{path}/Default/Cookies");
-        let alt_path = format!("{home}/{path}");
-        if std::path::Path::new(&full_path).exists()
-            || (*name == "firefox" && std::path::Path::new(&alt_path).is_dir())
-        {
+    let home = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default());
+    for (name, root) in crate::platform::chromium_browser_roots(&home) {
+        if root.join("Default/Cookies").exists() || root.join("Default/Network/Cookies").exists() {
             return name;
         }
     }
-    "chrome"
+    if crate::platform::firefox_profile_root(&home).is_dir() {
+        return "firefox";
+    }
+    if cfg!(target_os = "macos") { "safari" } else { "chrome" }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -2328,9 +2319,8 @@ fn parse_ytdlp_progress(line: &str) -> Option<DownloadProgress> {
 fn clean_env_command(program: &str) -> Command {
     let mut cmd = Command::new(program);
     crate::platform::without_bundle_env(&mut cmd);
-    if let Ok(home) = std::env::var("HOME") {
-        let clean_path = format!("{home}/.local/bin:/usr/local/bin:/usr/bin:/bin");
-        cmd.env("PATH", clean_path);
+    if let Some(home) = std::env::var_os("HOME") {
+        cmd.env("PATH", crate::platform::tool_search_path(std::path::Path::new(&home)));
     }
     cmd
 }
@@ -2352,6 +2342,18 @@ pub async fn social_media_caption(url: &str) -> Option<String> {
     if !output.status.success() { return None; }
     let text = String::from_utf8(output.stdout).ok()?;
     text.lines().find_map(|line| serde_json::from_str::<String>(line).ok())
+}
+
+fn ytdlp_missing_message() -> String {
+    #[cfg(target_os = "macos")]
+    if crate::tools_installer::installing() {
+        return "Video tools are still being installed. Try again in a minute.".into();
+    }
+    if cfg!(target_os = "macos") {
+        "yt-dlp is not available. Check your internet connection and reopen the app to install it.".into()
+    } else {
+        "yt-dlp is not available".into()
+    }
 }
 
 fn resolve_ytdlp_path() -> Option<String> {

@@ -1,3 +1,4 @@
+const LDM_NAME = /Macintosh|Mac OS X/.test(globalThis.navigator?.userAgent || "") ? "Mac Download Manager" : "Linux Download Manager";
 const HOST_NAME = "com.eko.linuxdownloadmanager";
 const MENU_DOWNLOAD_LINK = "linux-download-manager.link";
 const MENU_DOWNLOAD_PAGE = "linux-download-manager.page";
@@ -194,19 +195,19 @@ chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({id: "linux-download-manager.diagnostics", title: "Export capture diagnostics", contexts: ["action"]});
   chrome.contextMenus.create({
     id: MENU_DOWNLOAD_LINK,
-    title: "Download link with Linux Download Manager",
+    title: `Download link with ${LDM_NAME}`,
     contexts: ["link"]
   });
 
   chrome.contextMenus.create({
     id: MENU_DOWNLOAD_PAGE,
-    title: "Download page URL with Linux Download Manager",
+    title: `Download page URL with ${LDM_NAME}`,
     contexts: ["page"]
   });
 
   chrome.contextMenus.create({
     id: MENU_DOWNLOAD_MEDIA,
-    title: "Download media with Linux Download Manager",
+    title: `Download media with ${LDM_NAME}`,
     contexts: ["video", "audio"]
   });
 });
@@ -592,7 +593,7 @@ async function sendToNativeHost(payload, tabId) {
   }
   if (!payload?.url || !/^https?:/i.test(payload.url)) {
     const error = "Ignored a non-http URL.";
-    console.warn("Linux Download Manager Bridge ignored a non-http URL.", payload);
+    console.warn(`${LDM_NAME} Bridge ignored a non-http URL.`, payload);
     return Promise.resolve({
       ok: false,
       error
@@ -615,7 +616,7 @@ async function sendToNativeHost(payload, tabId) {
 
       if (!response?.ok) {
         const error = response?.error ?? "Native host rejected the request.";
-        console.error("Linux Download Manager rejected the request.", error);
+        console.error(`${LDM_NAME} rejected the request.`, error);
         pulseBadge(tabId, "ERR");
         resolve({
           ok: false,
@@ -626,7 +627,7 @@ async function sendToNativeHost(payload, tabId) {
 
       rememberCapture(payload.url);
       if(payload.audioUrl)rememberCapture(payload.audioUrl);
-      console.info("Linux Download Manager accepted the request.", response);
+      console.info(`${LDM_NAME} accepted the request.`, response);
       pulseBadge(tabId, "LDM");
       resolve({
         ok: true,
@@ -639,14 +640,14 @@ async function sendToNativeHost(payload, tabId) {
 
 function queueNativeCapture(payload, tabId) {
   if (payload?.url && wasRecentlyCaptured(payload.url)) {
-    notifyTab(tabId, "info", "Download is already queued in Linux Download Manager.");
+    notifyTab(tabId, "info", `Download is already queued in ${LDM_NAME}.`);
     return;
   }
 
   enrichCaptureWithMediaCookies(payload, tabId).then((enrichedPayload) => sendToNativeHost(enrichedPayload, tabId)).then((response) => {
     if (response?.ok) {
       rememberMediaRecoveryJob(response.id, tabId, payload);
-      notifyTab(tabId, "success", "Download queued in Linux Download Manager.");
+      notifyTab(tabId, "success", `Download queued in ${LDM_NAME}.`);
       return;
     }
 
@@ -947,8 +948,8 @@ function updateBadge(tabId, count) {
   chrome.action.setTitle({
     tabId,
     title: count > 0
-      ? `Linux Download Manager found ${count} downloadable items`
-      : "Linux Download Manager"
+      ? `${LDM_NAME} found ${count} downloadable items`
+      : `${LDM_NAME}`
   });
 }
 

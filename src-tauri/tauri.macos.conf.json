@@ -1,0 +1,67 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Mac Download Manager",
+  "identifier": "com.eko.macdownloadmanager",
+  "build": {
+    "beforeBundleCommand": "f=target/release/browser_native_host; [ -f \"$f\" ] || f=\"../$f\"; codesign -s - -f \"$f\""
+  },
+  "app": {
+    "macOSPrivateApi": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Mac Download Manager",
+        "url": "index.html",
+        "width": 1180,
+        "height": 780,
+        "minWidth": 820,
+        "minHeight": 560,
+        "resizable": true,
+        "visible": false,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": { "x": 20, "y": 24 },
+        "transparent": true,
+        "windowEffects": {
+          "effects": ["sidebar"],
+          "state": "followsWindowActiveState"
+        }
+      },
+      {
+        "label": "add-download",
+        "title": "Add download",
+        "url": "add-download.html",
+        "width": 600,
+        "height": 700,
+        "resizable": true,
+        "visible": false,
+        "minWidth": 480,
+        "minHeight": 460
+      },
+      {
+        "label": "download-detail",
+        "title": "Download details",
+        "url": "download-detail.html",
+        "width": 1000,
+        "height": 760,
+        "resizable": true,
+        "visible": false,
+        "minWidth": 520,
+        "minHeight": 460,
+        "maximized": false
+      }
+    ]
+  },
+  "bundle": {
+    "targets": ["app", "dmg"],
+    "category": "public.app-category.utilities",
+    "copyright": "MIT License",
+    "macOS": {
+      "minimumSystemVersion": "11.0",
+      "signingIdentity": "-",
+      "files": {
+        "MacOS/browser_native_host": "../target/release/browser_native_host"
+      }
+    }
+  }
+}

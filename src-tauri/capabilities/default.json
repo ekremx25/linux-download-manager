@@ -11,6 +11,7 @@
     "core:default",
     "core:event:default",
     "dialog:default",
-    "notification:default"
+    "notification:default",
+    "core:window:allow-start-dragging"
   ]
 }

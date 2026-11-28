@@ -62,7 +62,7 @@ function bind(){
   document.addEventListener('click',e=>{if(!e.target.closest?.('#context-menu'))hideContextMenu();});
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape')hideContextMenu(true);
-    if(e.ctrlKey&&e.key.toLowerCase()==='n'){e.preventDefault();openAdd();}
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='n'){e.preventDefault();openAdd();}
   });
 }
 async function openAdd(){await safe(()=>invoke('show_add_download_window'));}

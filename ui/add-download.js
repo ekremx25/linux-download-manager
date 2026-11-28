@@ -10,7 +10,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   $('choose-dir').onclick=async()=>{try{const path=await invoke('pick_save_directory');if(path&&!submitting)$('save-dir').value=path;}catch(e){setNotice($('add-notice'),String(e),'error');}};
   $('inspect').onclick=inspect;$('download').onclick=start;
   $('enqueue-only').onchange=$('schedule').oninput=refresh;
-  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeWindow();if(e.ctrlKey&&e.key==='Enter'){e.preventDefault();start();}});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeWindow();if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();start();}});
   refresh();
 });
 function invalidate(){generation++;metadata=null;inspectedUrl='';$('metadata').hidden=true;$('file-name').value='';refresh();}

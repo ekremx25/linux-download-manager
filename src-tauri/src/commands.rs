@@ -379,7 +379,8 @@ pub fn open_download_folder(state: State<'_, AppState>, id: Option<i64>) -> Resu
     if !folder.is_dir() {
         return Err("The save folder does not exist or has been moved.".into());
     }
-    std::process::Command::new("xdg-open")
+    let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+    std::process::Command::new(opener)
         .arg(&folder)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
@@ -395,9 +396,11 @@ pub async fn system_theme(
     window: tauri::WebviewWindow,
 ) -> Result<std::collections::HashMap<String, String>, String> {
     let (sender, receiver) = tokio::sync::oneshot::channel();
+    #[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
     let target = window.clone();
     window
         .run_on_main_thread(move || {
+            #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
             let mut colors = std::collections::HashMap::new();
             #[cfg(target_os = "linux")]
             if let Ok(native) = target.gtk_window() {

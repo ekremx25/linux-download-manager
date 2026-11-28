@@ -12,7 +12,10 @@ pub(crate) struct Fixture {
 
 impl Fixture {
     pub(crate) fn new() -> Self {
-        let path = std::env::temp_dir().join(format!(
+        // macOS temp dirs live under the /var -> /private/var symlink, which the
+        // trust checks reject by design; use the resolved location.
+        let base = fs::canonicalize(std::env::temp_dir()).unwrap();
+        let path = base.join(format!(
             "ldm-startup-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)

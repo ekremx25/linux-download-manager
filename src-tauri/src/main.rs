@@ -13,6 +13,14 @@ fn main() {
         }
         return;
     }
+    linux_download_manager::prepare_process_environment();
+    #[cfg(target_os = "linux")]
+    configure_webkitgtk();
+    linux_download_manager::run();
+}
+
+#[cfg(target_os = "linux")]
+fn configure_webkitgtk() {
     // WebKit2GTK 4.1 + recent Mesa (Arch rolling, Fedora 40+, Ubuntu 24.04+)
     // has two separate bugs:
     //   1. The dmabuf renderer path crashes with SIGSEGV at startup.
@@ -40,6 +48,4 @@ fn main() {
             std::env::set_var("GDK_BACKEND", "x11");
         }
     }
-
-    linux_download_manager::run();
 }

@@ -11,6 +11,8 @@ mod platform;
 mod periodic;
 mod preferences;
 mod storage;
+#[cfg(target_os = "macos")]
+mod tools_installer;
 mod trusted_executable;
 
 use app::AppState;
@@ -30,7 +32,7 @@ pub use browser::{
     stage_browser_request,
 };
 pub use platform::{
-    package_firefox_extension, resolve_app_data_dir, resolve_browser_socket_path, resolve_default_download_dir,
+    PRODUCT_NAME, prepare_process_environment, package_firefox_extension, resolve_app_data_dir, resolve_browser_socket_path, resolve_default_download_dir,
 };
 
 /// Restores and focuses the existing main window. Never creates a window: the
@@ -73,7 +75,7 @@ pub fn run() {
             });
 
             let show_item =
-                MenuItemBuilder::with_id("show", "Open Linux Download Manager").build(app)?;
+                MenuItemBuilder::with_id("show", format!("Open {PRODUCT_NAME}")).build(app)?;
             let quit_item = MenuItemBuilder::with_id("quit", "Quit").build(app)?;
             let tray_menu = MenuBuilder::new(app)
                 .item(&show_item)
@@ -89,7 +91,9 @@ pub fn run() {
             let handle_for_tray = app_handle.clone();
             TrayIconBuilder::new()
                 .icon(tray_icon)
-                .tooltip("Linux Download Manager")
+                // macOS tints template images to match the menu bar.
+                .icon_as_template(cfg!(target_os = "macos"))
+                .tooltip(PRODUCT_NAME)
                 .menu(&tray_menu)
                 .on_menu_event(move |_tray, event| {
                     match event.id().as_ref() {
@@ -148,10 +152,22 @@ pub fn run() {
 
             // Only the primary instance reaches setup, after windows and tray
             // are initialized. Tool probes are bounded and never run on the UI.
-            tauri::async_runtime::spawn_blocking(|| {
-                if let Err(error) = platform::run_first_time_setup() {
-                    eprintln!("First-time setup incomplete: {error}");
+            tauri::async_runtime::spawn(async move {
+                // macOS has no package manager we can rely on: fetch missing
+                // media helpers (latest releases, SHA-256 verified) first.
+                #[cfg(target_os = "macos")]
+                {
+                    let installed = tools_installer::ensure_media_tools().await;
+                    if !installed.is_empty() {
+                        eprintln!("Media tools ready: {}", installed.join(", "));
+                    }
                 }
+                let _ = tauri::async_runtime::spawn_blocking(|| {
+                    if let Err(error) = platform::run_first_time_setup() {
+                        eprintln!("First-time setup incomplete: {error}");
+                    }
+                })
+                .await;
             });
 
             let scheduler_handle = app_handle.clone();
@@ -193,6 +209,13 @@ pub fn run() {
             commands::capture_settings,
             commands::download_detail
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|_app, _event| {
+            // Clicking the Dock icon after the window was hidden brings it back.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                focus_main_window(_app);
+            }
+        });
 }

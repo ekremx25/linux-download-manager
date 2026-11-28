@@ -59,7 +59,11 @@ impl TransferPreferences {
             // YouTube reports "und" when the player does not identify a track.
             // It is not a real language to constrain yt-dlp to.
             .filter(|language| language.as_str() != "und")
-            .map(|l| format!("[language^={l}]"))
+            // The browser extension sends the code lowercased ("en-us") while yt-dlp
+            // reports YouTube tracks as "en-US"; `^=` is case-sensitive, so match with a
+            // case-insensitive regex on the whole language subtag(s) instead. `validate`
+            // limits the code to ASCII letters, digits and '-', so it is safe in a regex.
+            .map(|l| format!("[language~='(?i)^{l}(?:-|$)']"))
             .unwrap_or_default();
         if matches!(self.container.as_str(), "mp3" | "m4a") {
             return vec![
@@ -168,14 +172,24 @@ mod tests {
         };
         assert_eq!(
             p.ytdlp_args(None)[1],
-            "bv[height<=1080]+ba[language^=tr]/b[height<=1080][language^=tr]"
+            "bv[height<=1080]+ba[language~='(?i)^tr(?:-|$)']/b[height<=1080][language~='(?i)^tr(?:-|$)']"
         );
         assert_eq!(
             p.ytdlp_args(Some("bv*[height<=720]+ba/b"))[1],
-            "bv[height<=720]+ba[language^=tr]/b[height<=720][language^=tr]"
+            "bv[height<=720]+ba[language~='(?i)^tr(?:-|$)']/b[height<=720][language~='(?i)^tr(?:-|$)']"
         );
         p.container = "mp3".into();
-        assert_eq!(p.ytdlp_args(None)[1], "ba[language^=tr]/b[language^=tr]");
+        assert_eq!(
+            p.ytdlp_args(None)[1],
+            "ba[language~='(?i)^tr(?:-|$)']/b[language~='(?i)^tr(?:-|$)']"
+        );
+        // The extension lowercases region codes; yt-dlp reports YouTube tracks as "en-US".
+        p.container = "mp4".into();
+        p.audio_language = Some("en-us".into());
+        assert_eq!(
+            p.ytdlp_args(None)[1],
+            "bv[height<=1080]+ba[language~='(?i)^en-us(?:-|$)']/b[height<=1080][language~='(?i)^en-us(?:-|$)']"
+        );
     }
     #[test]
     fn unspecified_audio_language_uses_normal_format_selection() {
