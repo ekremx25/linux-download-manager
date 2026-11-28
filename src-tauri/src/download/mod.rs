@@ -259,14 +259,14 @@ impl HttpRepresentation {
     fn from_response(url: &Url, response: &reqwest::Response, total: Option<u64>) -> Option<Self> {
         Some(Self {
             source_url: url.as_str().to_owned(),
-            response_url: response.url().as_str().to_owned(),
+            response_url: representation_url(response.url()),
             total_bytes: total,
             validator: HttpValidator::from_headers(response.headers())?,
         })
     }
 
     fn check_response(&self, response: &reqwest::Response) -> Result<(), String> {
-        if self.response_url != response.url().as_str() {
+        if self.response_url != representation_url(response.url()) {
             return Err("Remote representation redirect changed; retry from the beginning".into());
         }
         let header = match &self.validator {
@@ -282,6 +282,18 @@ impl HttpRepresentation {
         }
         Ok(())
     }
+}
+
+/// The redirect target that identifies a representation, without its query.
+/// Signed CDN redirects (GitHub release assets, S3, Azure) carry a fresh
+/// signature and expiry on every request, so the full URL differs between the
+/// parallel segment requests of one download. The path names the object; the
+/// ETag / Last-Modified validator and If-Range still guard its content.
+fn representation_url(url: &Url) -> String {
+    let mut url = url.clone();
+    url.set_query(None);
+    url.set_fragment(None);
+    url.as_str().to_owned()
 }
 
 fn http_identity_path(target: &Path) -> PathBuf {
@@ -1854,11 +1866,24 @@ impl DownloadService {
     ) -> Result<(u64, Option<u64>, usize), String> {
         // HEAD is bounded independently of body time. Pin all parallel requests
         // to one representation, including retries, splits and already-done parts.
-        let response = send_http_headers(
+        let mut response = send_http_headers(
             self.client.head(url.clone()).header("Accept-Encoding", "identity"),
         ).await?;
-        if !response.status().is_success() && ![405, 501].contains(&response.status().as_u16()) {
-            return Err(format!("failed to validate remote representation: {}", response.status()));
+        if !response.status().is_success() {
+            // Some signed CDN URLs are valid for GET only: a logged-in GitHub
+            // session redirects release assets to objects.githubusercontent.com,
+            // which answers HEAD with 401. Probe with a one-byte ranged GET, as
+            // inspect_inner does, before giving up on the representation.
+            let probe = send_http_headers(
+                self.client.get(url.clone())
+                    .header("Accept-Encoding", "identity")
+                    .header(RANGE, "bytes=0-0"),
+            ).await?;
+            if probe.status().is_success() {
+                response = probe;
+            } else if ![405, 501].contains(&response.status().as_u16()) {
+                return Err(format!("failed to validate remote representation: {}", probe.status()));
+            }
         }
         check_identity_encoding(&response)?;
         let identity = if response.status().is_success() {
