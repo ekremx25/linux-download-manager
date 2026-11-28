@@ -8,6 +8,7 @@
 </p>
 <p align="center">
   <a href="https://github.com/ekremx25/linux-download-manager/releases/latest"><strong>Download the latest release</strong></a> ·
+  <a href="#macos--mac-download-manager-030"><strong>macOS version</strong></a> ·
   <a href="#install">Installation</a> ·
   <a href="#browser-extensions">Browser extensions</a> ·
   <a href="#troubleshooting">Help</a>
@@ -24,6 +25,21 @@ This is a security and reliability release. LDM no longer downloads programs whe
 The AppImage and installer archive were rebuilt on **2026-11-04** from commit [`eb06544`](https://github.com/ekremx25/linux-download-manager/commit/eb06544433f1a3c47ed747c719f9e82fb9686239), adding Sheila player stream capture and fixing FFmpeg/ffprobe failures caused by inherited AppImage library paths. Both include yt-dlp 2026.10.26. The download filenames are unchanged; download your package again to get these fixes, restart LDM, and reload the browser extension. Verify your download with `SHA256SUMS`.
 
 Choose **AppImage** for a portable application or **installer** for desktop installation. Both packages target **Linux x86_64**.
+
+## macOS — Mac Download Manager 0.3.0
+
+**LDM now also runs on macOS**, built from the same code (branch [`macos`](https://github.com/ekremx25/linux-download-manager/tree/macos)) with a native Mac look.
+
+[**Download for macOS (DMG)**](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.0-macos/MacDownloadManager-0.3.0-macos-x86_64.dmg) · [Release notes](https://github.com/ekremx25/linux-download-manager/releases/tag/v0.3.0-macos)
+
+1. Open the DMG and drag **Mac Download Manager** onto **Applications**.
+2. The app is not notarized by Apple, so macOS blocks the first launch: open it once, then click
+   **Open Anyway** in **System Settings → Privacy & Security**.
+3. On first start the Mac version downloads its helpers (yt-dlp, Deno, FFmpeg) into
+   `~/Library/Application Support/mac-download-manager/bin` and checks each against its published checksum.
+
+Requires macOS 11 or later on an Intel Mac (tested on macOS 26 Tahoe; Apple Silicon is untested).
+Verify your download with `SHA256SUMS-macos`.
 
 ## Install
 
