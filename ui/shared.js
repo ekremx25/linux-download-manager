@@ -55,7 +55,7 @@ export function categoryFor(download) {
 }
 
 export function categoryIcon(category) {
-  return ({ image: "▧", music: "♫", video: "▰", apps: "✣", document: "▤", compressed: "▥", iso: "◉", other: "?" })[category] || "?";
+  return ({ image: "▧", music: "♫", video: "▰", apps: "✣", document: "▤", compressed: "▥", iso: "◉", torrent: "⇅", other: "?" })[category] || "?";
 }
 
 export function statusLabel(status) {

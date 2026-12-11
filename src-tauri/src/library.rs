@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 pub const LIBRARY_DIR: &str = "LDM";
 
 /// Stable identifiers. These double as the sidebar filter keys.
-pub const CATEGORIES: [&str; 8] = [
+pub const CATEGORIES: [&str; 9] = [
     "image",
     "music",
     "video",
@@ -19,6 +19,9 @@ pub const CATEGORIES: [&str; 8] = [
     "document",
     "compressed",
     "iso",
+    // Never chosen by extension: a torrent is a folder of its own, queued by
+    // `crate::torrent`, which passes this key explicitly.
+    "torrent",
     "other",
 ];
 
@@ -68,6 +71,7 @@ pub fn folder_for(category: &str) -> &'static str {
         "document" => "Documents",
         "compressed" => "Archives",
         "iso" => "ISO",
+        "torrent" => "Torrents",
         _ => "Other",
     }
 }
@@ -212,6 +216,8 @@ mod tests {
         assert_eq!(classify("download?id=123"), "other");
         assert_eq!(classify(".hidden"), "other");
         assert_eq!(classify("trailing."), "other");
+        // A saved .torrent file is an ordinary small file, not a torrent row.
+        assert_eq!(classify("ubuntu.torrent"), "other");
     }
 
     #[test]
@@ -226,6 +232,8 @@ mod tests {
             assert!(!folder_for(category).is_empty());
         }
         assert_eq!(folder_for("iso"), "ISO");
+        assert_eq!(folder_for(crate::torrent::CATEGORY), "Torrents");
+        assert!(CATEGORIES.contains(&crate::torrent::CATEGORY));
         assert_eq!(folder_for("nope"), "Other");
     }
 

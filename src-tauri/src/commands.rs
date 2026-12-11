@@ -20,6 +20,17 @@ pub async fn inspect_url(
     state: State<'_, AppState>,
     url: String,
 ) -> Result<DownloadMetadata, String> {
+    if let Some(source) = crate::torrent::torrent_source(&url) {
+        let client = state.download_service.http_client(&Default::default())?;
+        let description = crate::torrent::describe(&source, &client).await?;
+        return Ok(DownloadMetadata {
+            source_url: url,
+            suggested_file_name: crate::library::sanitize_file_name(&description.name, "torrent"),
+            content_length: description.total_bytes,
+            content_type: Some(crate::torrent::CONTENT_TYPE.to_string()),
+            resumable: true,
+        });
+    }
     state.download_service.inspect_url(&url).await
 }
 
@@ -72,6 +83,23 @@ pub async fn start_download(
         },
     )
     .await
+}
+
+#[tauri::command]
+pub async fn pick_torrent_file(app_handle: tauri::AppHandle) -> Result<Option<String>, String> {
+    let dialog = tauri_plugin_dialog::DialogExt::dialog(&app_handle);
+    let picked = dialog
+        .file()
+        .add_filter("Torrent files", &["torrent"])
+        .blocking_pick_file();
+    let Some(picked) = picked else {
+        return Ok(None);
+    };
+    let path = picked
+        .into_path()
+        .map_err(|error| format!("The selected file cannot be used: {error}"))?;
+    // The Add window keeps addresses, so the file is handed back as one.
+    crate::torrent::local_source_url(&path).map(Some)
 }
 
 #[tauri::command]
@@ -199,10 +227,19 @@ pub async fn cancel_download(
 ) -> Result<(), String> {
     state.cancel_download(id).await?;
     let record = state.storage.get_download(id)?;
-    let _ = state
-        .download_service
-        .remove_temp_artifacts(std::path::Path::new(&record.save_path))
-        .await;
+    if crate::torrent::is_torrent_source(&record.url) {
+        // A cancelled torrent has no separate temporary files: the unfinished
+        // data is its folder. Removing it is what cancelling a download means.
+        let _ = state
+            .torrent_service
+            .remove_data(std::path::Path::new(&record.save_path))
+            .await;
+    } else {
+        let _ = state
+            .download_service
+            .remove_temp_artifacts(std::path::Path::new(&record.save_path))
+            .await;
+    }
     state.emit_download_event(
         &app_handle,
         id,
@@ -334,7 +371,18 @@ pub async fn clear_completed(state: State<'_, AppState>) -> Result<u64, String> 
 /// Clears a single download from the list/history. The file on disk is kept.
 #[tauri::command]
 pub async fn clear_download(state: State<'_, AppState>, id: i64) -> Result<bool, String> {
-    state.clear_download(id)
+    let record = state.storage.get_download(id).ok();
+    let cleared = state.clear_download(id)?;
+    // Clearing keeps the downloaded data. An unfinished torrent also has a
+    // hidden metadata cache beside its folder; with the entry gone nothing
+    // would ever use or remove it again.
+    if let Some(record) = record
+        && crate::torrent::is_torrent_source(&record.url)
+    {
+        let cache = crate::torrent::metadata_cache_path(std::path::Path::new(&record.save_path));
+        let _ = tokio::fs::remove_file(cache).await;
+    }
+    Ok(cleared)
 }
 
 /// Explicit destructive action, called only after the UI confirmation.
@@ -348,10 +396,17 @@ pub async fn delete_download_files(state: State<'_, AppState>, id: i64) -> Resul
         // Pause waits for an active writer to exit before deleting its output.
         state.pause_download(id).await?;
     }
-    state
-        .download_service
-        .delete_download_files(std::path::Path::new(&record.save_path))
-        .await?;
+    if crate::torrent::is_torrent_source(&record.url) {
+        state
+            .torrent_service
+            .remove_data(std::path::Path::new(&record.save_path))
+            .await?;
+    } else {
+        state
+            .download_service
+            .delete_download_files(std::path::Path::new(&record.save_path))
+            .await?;
+    }
     state.clear_download(id)
 }
 
@@ -369,10 +424,16 @@ pub async fn system_status(state: State<'_, AppState>) -> Result<SystemStatus, S
 pub fn open_download_folder(state: State<'_, AppState>, id: Option<i64>) -> Result<(), String> {
     let folder = if let Some(id) = id {
         let record = state.storage.get_download(id)?;
-        std::path::Path::new(&record.save_path)
-            .parent()
-            .ok_or("The save folder could not be found")?
-            .to_path_buf()
+        let save_path = std::path::Path::new(&record.save_path);
+        if crate::torrent::is_torrent_source(&record.url) && save_path.is_dir() {
+            // A torrent's save path is its own folder; show its contents.
+            save_path.to_path_buf()
+        } else {
+            save_path
+                .parent()
+                .ok_or("The save folder could not be found")?
+                .to_path_buf()
+        }
     } else {
         state.default_download_dir.clone()
     };

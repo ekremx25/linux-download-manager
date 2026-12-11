@@ -154,6 +154,7 @@ The DNS recovery uses Cloudflare DNS-over-HTTPS only after a connection error. I
 | Saved preferences | Remember your resolution limit, format, connections and speed limit. |
 | Queue and scheduling | Add batches of up to 100 unique URLs and schedule downloads. |
 | Download controls | Pause, resume, retry or cancel; use selection controls for multiple items. |
+| Torrents | Add magnet links and `.torrent` files. Each torrent is saved to its own folder under `LDM/Torrents`, with the same pause, resume, schedule and speed limit as other downloads. A built-in engine does the work; while a torrent downloads it also uploads pieces to other peers, and sharing stops when the download is complete. As with any torrent client, peers can see your IP address. |
 | File management | Search, sort and filter categories; remove history entries or delete downloaded files explicitly. |
 | Integrity checks | Optionally verify a download against a SHA-256 checksum. |
 | Desktop integration | System theme colors, tray operation, notifications and optional start at login. |
@@ -265,7 +266,8 @@ For capture troubleshooting, right-click the extension icon and choose **Export 
 
 ## Development
 
-Rust + Tauri 2 + SQLite + reqwest, with a plain HTML/CSS/JavaScript interface. Media workflows use yt-dlp and FFmpeg.
+Rust + Tauri 2 + SQLite + reqwest, with a plain HTML/CSS/JavaScript interface. Media workflows use yt-dlp and FFmpeg;
+torrents use the embedded librqbit engine (`src-tauri/src/torrent.rs`).
 
 ```bash
 cargo build --release --locked --bins
@@ -290,7 +292,7 @@ The GitHub Actions **Regression tests** workflow runs locked Rust, dependency-fr
 | `scripts/` | Packaging and regression checks |
 | `docs/` | Visual installation instructions and screenshots |
 
-Built with [Tauri](https://tauri.app/), [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [FFmpeg](https://ffmpeg.org/).
+Built with [Tauri](https://tauri.app/), [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org/) and [rqbit](https://github.com/ikatson/rqbit).
 
 ### Building packages with bundled yt-dlp
 
