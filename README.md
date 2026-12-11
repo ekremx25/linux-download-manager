@@ -31,12 +31,12 @@
 | --- | --- | --- |
 | **Linux** x86_64 | Portable AppImage (recommended) | [Linux_Download_Manager-0.3.0-yt-dlp-x86_64.AppImage](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.0/Linux_Download_Manager-0.3.0-yt-dlp-x86_64.AppImage) |
 | **Linux** x86_64 | Desktop installer | [LinuxDownloadManager-0.3.0-linux-x86_64.tar.gz](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.0/LinuxDownloadManager-0.3.0-linux-x86_64.tar.gz) |
-| **macOS** 11+ (Intel) | Disk image | [MacDownloadManager-0.3.0-macos-x86_64.dmg](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.0-macos/MacDownloadManager-0.3.0-macos-x86_64.dmg) |
+| **macOS** 11+ (Intel) | Disk image | [MacDownloadManager-0.3.1-macos-x86_64.dmg](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.1-macos/MacDownloadManager-0.3.1-macos-x86_64.dmg) |
 
 Checksums: [SHA256SUMS](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.0/SHA256SUMS) (Linux) ·
-[SHA256SUMS-macos](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.0-macos/SHA256SUMS-macos) (macOS).
+[SHA256SUMS-macos](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.1-macos/SHA256SUMS-macos) (macOS).
 Release notes: [Linux 0.3.0](https://github.com/ekremx25/linux-download-manager/releases/tag/v0.3.0) ·
-[macOS 0.3.0](https://github.com/ekremx25/linux-download-manager/releases/tag/v0.3.0-macos) ·
+[macOS 0.3.1](https://github.com/ekremx25/linux-download-manager/releases/tag/v0.3.1-macos) ·
 [all releases](https://github.com/ekremx25/linux-download-manager/releases).
 
 ## Install on Linux
