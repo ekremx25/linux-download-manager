@@ -37,6 +37,9 @@ pub async fn queue_download_request(
     state: &AppState,
     request: DownloadJobRequest,
 ) -> Result<DownloadRecord, String> {
+    if crate::torrent::is_torrent_source(&request.url) {
+        return queue_torrent_request(app_handle, state, request).await;
+    }
     let transfer = request
         .transfer
         .clone()
@@ -178,9 +181,24 @@ pub async fn queue_download_request(
         scheduled_at,
         bandwidth_limit_kbps,
     };
+    publish_new_job(app_handle, state, guard, job, request.enqueue_only)
+}
+
+/// Persists a freshly inserted job, announces it to the windows and hands it
+/// to the queue. `guard` is the import lock taken before the target was
+/// reserved; it is released once the row can no longer be raced.
+fn publish_new_job(
+    app_handle: &tauri::AppHandle,
+    state: &AppState,
+    guard: tokio::sync::MutexGuard<'_, ()>,
+    job: QueuedDownload,
+    enqueue_only: bool,
+) -> Result<DownloadRecord, String> {
+    let id = job.id;
+    let total_bytes = job.total_bytes_hint;
     state.storage.save_resume_job(&job)?;
     // Held jobs are persisted as paused so the scheduler and restart cannot start them.
-    let initial_status = if request.enqueue_only {
+    let initial_status = if enqueue_only {
         "paused"
     } else if job.scheduled_at.is_some() {
         "scheduled"
@@ -189,24 +207,131 @@ pub async fn queue_download_request(
     };
     state
         .storage
-        .set_status(created.id, initial_status, 0, metadata.content_length, None)?;
+        .set_status(id, initial_status, 0, total_bytes, None)?;
     drop(guard);
     state.emit_download_event(
         app_handle,
-        created.id,
+        id,
         DownloadEventUpdate {
             status: initial_status,
-            total_bytes: metadata.content_length,
+            total_bytes,
             active_parts: Some(0),
             ..Default::default()
         },
     );
-    if request.enqueue_only {
-        return state.storage.get_download(created.id);
+    if enqueue_only {
+        return state.storage.get_download(id);
     }
     state.enqueue_download(app_handle, job)?;
 
-    state.storage.get_download(created.id)
+    state.storage.get_download(id)
+}
+
+/// Statuses in which a list entry still owns its torrent in the engine or may
+/// start it again on its own.
+const LIVE_TORRENT_STATUSES: [&str; 4] = ["queued", "scheduled", "in_progress", "paused"];
+
+/// Queues a magnet link or a `.torrent` file.
+///
+/// A torrent row differs from a file row in what its target is: a folder of
+/// its own under `LDM/Torrents/`, named after the torrent. Everything after
+/// the insert (queue, schedule, pause, resume) is the shared path.
+async fn queue_torrent_request(
+    app_handle: &tauri::AppHandle,
+    state: &AppState,
+    request: DownloadJobRequest,
+) -> Result<DownloadRecord, String> {
+    let source = crate::torrent::torrent_source(&request.url)
+        .ok_or("This address is neither a magnet link nor a .torrent file.")?;
+    let transfer = request
+        .transfer
+        .clone()
+        .unwrap_or_else(|| state.feature_settings().transfer);
+    transfer.validate()?;
+    if normalize_checksum(request.expected_checksum)?.is_some() {
+        return Err(
+            "A torrent verifies every piece by itself. Leave the SHA-256 field empty.".into(),
+        );
+    }
+    let scheduled_at = normalize_schedule_input(request.scheduled_at)?;
+    let bandwidth_limit_kbps = normalize_bandwidth_limit(
+        request
+            .bandwidth_limit_kbps
+            .or(state.default_bandwidth_limit_kbps()),
+    )?;
+
+    let client = state.download_service.http_client(&request.http_headers)?;
+    let description = crate::torrent::describe(&source, &client).await?;
+    let target_dir = state.resolve_target_dir(request.save_dir.as_deref())?;
+    let folder_name = library::sanitize_file_name(
+        request
+            .file_name
+            .as_deref()
+            .filter(|name| !name.trim().is_empty())
+            .unwrap_or(&description.name),
+        "torrent",
+    );
+    let category = crate::torrent::CATEGORY;
+    let category_dir = library::ensure_category_dir(&target_dir, category)?;
+
+    let guard = state.import_guard.lock().await;
+    let existing = state.storage.list_downloads()?;
+    // The engine runs one copy of a torrent. A second live entry for it could
+    // only ever fail, so it is refused here, where the user is looking.
+    let identity = crate::torrent::source_identity(&request.url);
+    if existing.iter().any(|record| {
+        LIVE_TORRENT_STATUSES.contains(&record.status.as_str())
+            && crate::torrent::source_identity(&record.url) == identity
+    }) {
+        return Err("This torrent is already in the download list.".into());
+    }
+    // The folder must be new: the engine continues whatever it finds in it.
+    let mut target_path = category_dir.join(&folder_name);
+    let mut suffix = 1;
+    while existing
+        .iter()
+        .any(|record| std::path::Path::new(&record.save_path) == target_path)
+        || target_path.exists()
+        || crate::torrent::metadata_cache_path(&target_path).exists()
+    {
+        target_path = category_dir.join(format!("{folder_name} ({suffix})"));
+        suffix += 1;
+    }
+
+    let created = state.storage.insert_download(NewDownloadRecord {
+        url: request.url.clone(),
+        file_name: target_path
+            .file_name()
+            .map(|value| value.to_string_lossy().into_owned())
+            .unwrap_or(folder_name),
+        save_path: target_path.clone(),
+        total_bytes: description.total_bytes,
+        expected_checksum: None,
+        scheduled_at: scheduled_at.clone(),
+        bandwidth_limit_kbps,
+        category: category.to_string(),
+    })?;
+
+    let job = QueuedDownload {
+        transfer,
+        id: created.id,
+        url: request.url,
+        fallback_urls: Vec::new(),
+        audio_url: None,
+        source_page_url: request.source_page_url,
+        http_headers: request.http_headers,
+        format: None,
+        force_ytdlp: false,
+        stream_manifest: false,
+        target_path,
+        // Pieces already on disk are re-verified and kept on every start.
+        resumable_hint: true,
+        total_bytes_hint: description.total_bytes,
+        expected_checksum: None,
+        scheduled_at,
+        bandwidth_limit_kbps,
+    };
+    publish_new_job(app_handle, state, guard, job, request.enqueue_only)
 }
 
 fn molystream_asset_id(raw_url: &str) -> Option<String> {

@@ -98,6 +98,7 @@ Requires macOS 11 or later on an Intel Mac. Tested on macOS 26 Tahoe; Apple Sili
 | Video and audio | Save as MP4, MKV, MOV or WebM, or extract MP3 / M4A audio. Pick the audio language on YouTube. |
 | Queue and scheduling | Add up to 100 URLs at once and schedule downloads. |
 | Download controls | Pause, resume, retry or cancel, one by one or for a selection. |
+| Torrents | Add magnet links and `.torrent` files. Each torrent is saved to its own folder under `LDM/Torrents`, with the same pause, resume, schedule and speed limit as other downloads. |
 | Safe resume | A paused download only continues if the file on the server is still the same. |
 | File management | Search, sort and filter by category; remove entries or delete files. |
 | Integrity checks | Optionally verify a download against a SHA-256 checksum. |
@@ -105,6 +106,10 @@ Requires macOS 11 or later on an Intel Mac. Tested on macOS 26 Tahoe; Apple Sili
 
 What works on a website depends on yt-dlp and on how the site serves its media. Some players must start playing before
 LDM can see their stream.
+
+Torrents use a built-in engine (no extra program to install). While a torrent downloads, LDM also uploads pieces to
+other peers, as the protocol expects; when the download is complete the torrent is removed from the engine and sharing
+stops. As with any torrent client, the peers you connect to can see your IP address.
 
 ![Download details with individual connections and transfer progress](docs/images/download-details.png)
 
@@ -176,7 +181,8 @@ your browser and the error message. Do not post passwords or private media links
 
 ## Development
 
-Rust + Tauri 2 + SQLite + reqwest, with a plain HTML / CSS / JavaScript interface. Media uses yt-dlp and FFmpeg.
+Rust + Tauri 2 + SQLite + reqwest, with a plain HTML / CSS / JavaScript interface. Media uses yt-dlp and FFmpeg;
+torrents use the embedded librqbit engine (`src-tauri/src/torrent.rs`).
 
 ```bash
 cargo build --release --locked --bins
@@ -192,7 +198,7 @@ cargo test --locked --workspace
 | `scripts/` | Packaging and regression tests |
 | `docs/` | Install guide and screenshots |
 
-Built with [Tauri](https://tauri.app/), [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [FFmpeg](https://ffmpeg.org/).
+Built with [Tauri](https://tauri.app/), [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org/) and [rqbit](https://github.com/ikatson/rqbit).
 
 ## License
 

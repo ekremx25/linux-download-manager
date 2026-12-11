@@ -8,7 +8,7 @@ const DEMO_DOWNLOADS=[
   {id:5,fileName:'Archive.zip',category:'compressed',totalBytes:1111490,downloadedBytes:355676,status:'paused'},
   {id:6,fileName:'Presentation.pdf',category:'document',totalBytes:1782579,downloadedBytes:0,status:'failed',errorMessage:'The server closed the connection. You can try again.'}
 ];
-const labels={all:'All files',active:'Downloading',paused:'Paused',failed:'Failed downloads',finished:'Completed',video:'Videos',music:'Music',image:'Images',document:'Documents',compressed:'Archives',apps:'Applications',iso:'ISO',other:'Other'};
+const labels={all:'All files',active:'Downloading',paused:'Paused',failed:'Failed downloads',finished:'Completed',video:'Videos',music:'Music',image:'Images',document:'Documents',compressed:'Archives',apps:'Applications',iso:'ISO',torrent:'Torrents',other:'Other'};
 const state={downloads:[],live:new Map(),selected:new Set(),filter:'all',query:'',contextMenuId:null};
 const smoothedEta=new Map();
 const $=id=>document.getElementById(id);

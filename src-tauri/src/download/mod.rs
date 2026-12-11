@@ -432,6 +432,11 @@ impl DownloadService {
         let service = self.with_headers(headers)?;
         service.inspect_inner(raw_url).await
     }
+    /// The HTTP client the engine itself would use for these captured headers.
+    /// The torrent engine fetches a remote `.torrent` file with it.
+    pub fn http_client(&self, headers: &HashMap<String, String>) -> Result<Client, String> {
+        Ok(self.with_headers(headers)?.client)
+    }
     fn with_headers(&self, headers: &HashMap<String, String>) -> Result<Self, String> {
         if headers.is_empty() {
             return Ok(self.clone());

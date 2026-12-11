@@ -84,6 +84,8 @@ pub struct QueuedDownload {
 pub struct AppState {
     pub storage: Storage,
     pub download_service: DownloadService,
+    /// Embedded BitTorrent engine. Idle until the first torrent is started.
+    pub torrent_service: crate::torrent::TorrentService,
     pub app_data_dir: PathBuf,
     pub default_download_dir: PathBuf,
     max_concurrent_downloads: AtomicUsize,
@@ -163,6 +165,7 @@ impl AppState {
         Ok(Self {
             storage,
             download_service: DownloadService::new(client),
+            torrent_service: crate::torrent::TorrentService::new(app_data_dir.join("torrent")),
             app_data_dir,
             default_download_dir,
             max_concurrent_downloads: AtomicUsize::new(max_concurrent),
@@ -328,29 +331,35 @@ impl AppState {
             let source_title = staged.request.source_title.clone();
             let download_url = staged.request.url.clone();
 
-            let result = queue_download_request(
-                app_handle,
-                self,
-                DownloadJobRequest {
-                    transfer: None,
-                    url: staged.request.url,
-                    fallback_urls: staged.request.fallback_urls,
-                    audio_url: staged.request.audio_url,
-                    source_page_url: staged.request.source_page_url.clone(),
-                    http_headers: staged.request.http_headers,
-                    save_dir: staged.request.save_dir,
-                    file_name: None,
-                    enqueue_only: false,
-                    expected_checksum: staged.request.expected_checksum,
-                    scheduled_at: staged.request.scheduled_at,
-                    bandwidth_limit_kbps: staged.request.bandwidth_limit_kbps,
-                    format: staged.request.format.clone(),
-                    source_title: staged.request.source_title.clone(),
-                    force_ytdlp: staged.request.force_ytdlp,
-                    stream_manifest: staged.request.stream_manifest,
-                },
-            )
-            .await;
+            // A web page must never make the app open a file on this machine.
+            // Local .torrent files are only accepted from the Add window.
+            let result = if crate::torrent::is_local_source(&staged.request.url) {
+                Err("Local files cannot be imported from the browser".to_string())
+            } else {
+                queue_download_request(
+                    app_handle,
+                    self,
+                    DownloadJobRequest {
+                        transfer: None,
+                        url: staged.request.url,
+                        fallback_urls: staged.request.fallback_urls,
+                        audio_url: staged.request.audio_url,
+                        source_page_url: staged.request.source_page_url.clone(),
+                        http_headers: staged.request.http_headers,
+                        save_dir: staged.request.save_dir,
+                        file_name: None,
+                        enqueue_only: false,
+                        expected_checksum: staged.request.expected_checksum,
+                        scheduled_at: staged.request.scheduled_at,
+                        bandwidth_limit_kbps: staged.request.bandwidth_limit_kbps,
+                        format: staged.request.format.clone(),
+                        source_title: staged.request.source_title.clone(),
+                        force_ytdlp: staged.request.force_ytdlp,
+                        stream_manifest: staged.request.stream_manifest,
+                    },
+                )
+                .await
+            };
 
             match result {
                 Ok(record) => {
@@ -703,7 +712,34 @@ async fn run_download(
     } else {
         None
     };
-    let download_result = if let Some(page) = extracted_bundle_page {
+    let download_result = if crate::torrent::is_torrent_source(&job.url) {
+        // The engine re-verifies the folder on every start, so the stored
+        // figure is only what the list shows until that check has finished.
+        let known_bytes = storage
+            .get_download(job.id)
+            .map(|record| record.downloaded_bytes)
+            .unwrap_or(0);
+        let torrent_service = app_handle.state::<AppState>().torrent_service.clone();
+        match download_service.http_client(&job.http_headers) {
+            Ok(client) => {
+                torrent_service
+                    .download(
+                        crate::torrent::TorrentJob {
+                            source: &job.url,
+                            output_dir: &job.target_path,
+                            client: &client,
+                            bandwidth_limit_kbps: job.bandwidth_limit_kbps,
+                            known_bytes,
+                            total_bytes_hint: job.total_bytes_hint,
+                        },
+                        &mut on_started,
+                        &mut on_progress,
+                    )
+                    .await
+            }
+            Err(error) => Err(error),
+        }
+    } else if let Some(page) = extracted_bundle_page {
         download_service
             .download_to_path(
                 page,
@@ -976,6 +1012,7 @@ mod pause_tests {
         AppState {
             storage: Storage::open(&dir.join("downloads.sqlite3")).unwrap(),
             download_service: DownloadService::new(Client::new()),
+            torrent_service: crate::torrent::TorrentService::new(dir.join("torrent")),
             app_data_dir: dir.to_path_buf(),
             default_download_dir: dir.join("downloads"),
             max_concurrent_downloads: AtomicUsize::new(3),

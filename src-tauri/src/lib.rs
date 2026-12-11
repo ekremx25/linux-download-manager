@@ -11,6 +11,7 @@ mod platform;
 mod periodic;
 mod preferences;
 mod storage;
+mod torrent;
 mod trusted_executable;
 
 use app::AppState;
@@ -176,6 +177,7 @@ pub fn run() {
             commands::open_download_folder,
             commands::start_download,
             commands::pick_save_directory,
+            commands::pick_torrent_file,
             commands::app_settings,
             commands::update_app_settings,
             commands::pause_download,
