@@ -122,7 +122,19 @@ pub fn run() {
                 let handle_for_window = app_handle.clone();
                 let label_for_window = label.to_string();
                 if let Some(window) = app.get_webview_window(label) {
+                    let handle_for_drop = app_handle.clone();
                     window.on_window_event(move |event| {
+                        // A .torrent file dropped on any window is queued at once.
+                        if let WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) =
+                            event
+                        {
+                            let sources = jobs::torrent_sources_from_paths(paths);
+                            if !sources.is_empty() {
+                                jobs::queue_opened_torrents(&handle_for_drop, sources);
+                                focus_main_window(&handle_for_drop);
+                            }
+                            return;
+                        }
                         if let WindowEvent::CloseRequested { api, .. } = event {
                             if IS_QUITTING.load(Ordering::Relaxed) {
                                 return;

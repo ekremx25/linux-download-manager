@@ -227,6 +227,77 @@ fn publish_new_job(
     state.storage.get_download(id)
 }
 
+/// Torrents the operating system hands to the app: a `.torrent` file dropped
+/// on a window or double-clicked in Finder, or a clicked magnet link. Each one
+/// is queued at once with the saved preferences, exactly as if it had been
+/// pasted into the Add window. Anything that is not a torrent is ignored.
+///
+/// `sources` are addresses: `file://…/x.torrent` or `magnet:?…`.
+pub fn queue_opened_torrents(app_handle: &tauri::AppHandle, sources: Vec<String>) {
+    let sources: Vec<String> = sources
+        .into_iter()
+        .filter(|source| crate::torrent::is_torrent_source(source))
+        .collect();
+    if sources.is_empty() {
+        return;
+    }
+    let app_handle = app_handle.clone();
+    tauri::async_runtime::spawn(async move {
+        use tauri::Manager;
+        let state = app_handle.state::<AppState>();
+        for source in sources {
+            let result = queue_download_request(
+                &app_handle,
+                &state,
+                DownloadJobRequest {
+                    transfer: None,
+                    url: source,
+                    fallback_urls: Vec::new(),
+                    audio_url: None,
+                    source_page_url: None,
+                    http_headers: HashMap::new(),
+                    save_dir: None,
+                    file_name: None,
+                    enqueue_only: false,
+                    expected_checksum: None,
+                    scheduled_at: None,
+                    bandwidth_limit_kbps: None,
+                    format: None,
+                    source_title: None,
+                    force_ytdlp: false,
+                    stream_manifest: false,
+                },
+            )
+            .await;
+            match result {
+                Ok(record) => crate::app::send_download_notification(
+                    &app_handle,
+                    "Torrent added",
+                    format!("{} was added to the queue.", record.file_name),
+                ),
+                Err(error) => crate::app::send_download_notification(
+                    &app_handle,
+                    "Torrent not added",
+                    error,
+                ),
+            }
+        }
+    });
+}
+
+/// Paths dropped on a window, as torrent addresses. Other files are skipped.
+pub fn torrent_sources_from_paths(paths: &[std::path::PathBuf]) -> Vec<String> {
+    paths
+        .iter()
+        .filter(|path| {
+            path.extension()
+                .and_then(|ext| ext.to_str())
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("torrent"))
+        })
+        .filter_map(|path| crate::torrent::local_source_url(path).ok())
+        .collect()
+}
+
 /// Statuses in which a list entry still owns its torrent in the engine or may
 /// start it again on its own.
 const LIVE_TORRENT_STATUSES: [&str; 4] = ["queued", "scheduled", "in_progress", "paused"];
@@ -467,6 +538,26 @@ pub fn normalize_bandwidth_limit(value: Option<u64>) -> Result<Option<u64>, Stri
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_dropped_torrent_files_become_torrent_sources() {
+        let paths = [
+            std::path::PathBuf::from("/Users/me/Downloads/Some Show.torrent"),
+            std::path::PathBuf::from("/Users/me/Downloads/UPPER.TORRENT"),
+            std::path::PathBuf::from("/Users/me/Downloads/movie.mkv"),
+            std::path::PathBuf::from("/Users/me/Downloads/torrent"),
+            std::path::PathBuf::from("relative.torrent"),
+        ];
+        let sources = torrent_sources_from_paths(&paths);
+        assert_eq!(
+            sources,
+            vec![
+                "file:///Users/me/Downloads/Some%20Show.torrent".to_string(),
+                "file:///Users/me/Downloads/UPPER.TORRENT".to_string(),
+            ]
+        );
+        assert!(sources.iter().all(|source| crate::torrent::is_torrent_source(source)));
+    }
+
     use super::*;
     #[test]
     fn import_reservation_critical_section_excludes_network_awaits() {

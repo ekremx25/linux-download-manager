@@ -98,7 +98,7 @@ Requires macOS 11 or later on an Intel Mac. Tested on macOS 26 Tahoe; Apple Sili
 | Video and audio | Save as MP4, MKV, MOV or WebM, or extract MP3 / M4A audio. Pick the audio language on YouTube. |
 | Queue and scheduling | Add up to 100 URLs at once and schedule downloads. |
 | Download controls | Pause, resume, retry or cancel, one by one or for a selection. |
-| Torrents | Add magnet links and `.torrent` files. Each torrent is saved to its own folder under `LDM/Torrents`, with the same pause, resume, schedule and speed limit as other downloads. |
+| Torrents | Add magnet links and `.torrent` files: paste them, or drop a `.torrent` file on the window. Each torrent is saved to its own folder under `LDM/Torrents`, with the same pause, resume, schedule and speed limit as other downloads. |
 | Safe resume | A paused download only continues if the file on the server is still the same. |
 | File management | Search, sort and filter by category; remove entries or delete files. |
 | Integrity checks | Optionally verify a download against a SHA-256 checksum. |
