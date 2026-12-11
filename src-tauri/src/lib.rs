@@ -126,7 +126,19 @@ pub fn run() {
                 let handle_for_window = app_handle.clone();
                 let label_for_window = label.to_string();
                 if let Some(window) = app.get_webview_window(label) {
+                    let handle_for_drop = app_handle.clone();
                     window.on_window_event(move |event| {
+                        // A .torrent file dropped on any window is queued at once.
+                        if let WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) =
+                            event
+                        {
+                            let sources = jobs::torrent_sources_from_paths(paths);
+                            if !sources.is_empty() {
+                                jobs::queue_opened_torrents(&handle_for_drop, sources);
+                                focus_main_window(&handle_for_drop);
+                            }
+                            return;
+                        }
                         if let WindowEvent::CloseRequested { api, .. } = event {
                             if IS_QUITTING.load(Ordering::Relaxed) {
                                 return;
@@ -217,6 +229,14 @@ pub fn run() {
             // Clicking the Dock icon after the window was hidden brings it back.
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { .. } = _event {
+                focus_main_window(_app);
+            }
+            // Finder (double-click, "Open With", a drop on the Dock icon) and
+            // the browser (a clicked magnet link) hand files and links over here.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = _event {
+                let sources = urls.into_iter().map(|url| url.to_string()).collect();
+                jobs::queue_opened_torrents(_app, sources);
                 focus_main_window(_app);
             }
         });

@@ -55,6 +55,16 @@
   "bundle": {
     "targets": ["app", "dmg"],
     "category": "public.app-category.utilities",
+    "fileAssociations": [
+      {
+        "ext": ["torrent"],
+        "name": "BitTorrent file",
+        "description": "BitTorrent file",
+        "role": "Viewer",
+        "mimeType": "application/x-bittorrent",
+        "rank": "Default"
+      }
+    ],
     "copyright": "MIT License",
     "macOS": {
       "minimumSystemVersion": "11.0",

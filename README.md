@@ -154,7 +154,7 @@ The DNS recovery uses Cloudflare DNS-over-HTTPS only after a connection error. I
 | Saved preferences | Remember your resolution limit, format, connections and speed limit. |
 | Queue and scheduling | Add batches of up to 100 unique URLs and schedule downloads. |
 | Download controls | Pause, resume, retry or cancel; use selection controls for multiple items. |
-| Torrents | Add magnet links and `.torrent` files. Each torrent is saved to its own folder under `LDM/Torrents`, with the same pause, resume, schedule and speed limit as other downloads. A built-in engine does the work; while a torrent downloads it also uploads pieces to other peers, and sharing stops when the download is complete. As with any torrent client, peers can see your IP address. |
+| Torrents | Add magnet links and `.torrent` files: paste them, drop a `.torrent` file on the window, or double-click it in Finder (on macOS a clicked magnet link opens the app too). Each torrent is saved to its own folder under `LDM/Torrents`, with the same pause, resume, schedule and speed limit as other downloads. A built-in engine does the work; while a torrent downloads it also uploads pieces to other peers, and sharing stops when the download is complete. As with any torrent client, peers can see your IP address. |
 | File management | Search, sort and filter categories; remove history entries or delete downloaded files explicitly. |
 | Integrity checks | Optionally verify a download against a SHA-256 checksum. |
 | Desktop integration | System theme colors, tray operation, notifications and optional start at login. |

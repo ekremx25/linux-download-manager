@@ -60,6 +60,17 @@ struct DownloadQueueState {
     pending: VecDeque<QueuedDownload>,
 }
 
+impl DownloadQueueState {
+    /// True while the entry is waiting or its task is still running.
+    fn holds(&self, id: i64) -> bool {
+        self.pending.iter().any(|job| job.id == id)
+            || self
+                .active
+                .get(&id)
+                .is_some_and(|handle| !handle.inner().is_finished())
+    }
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct QueuedDownload {
     #[serde(default)]
@@ -445,6 +456,12 @@ impl AppState {
         job: QueuedDownload,
     ) -> Result<(), String> {
         let mut queue = self.queue.lock().unwrap();
+        // One entry never runs twice. On macOS a file opened with the app
+        // while it starts is queued before start-up restores the saved queue,
+        // which would otherwise queue the same row a second time.
+        if queue.holds(job.id) {
+            return Ok(());
+        }
         queue.pending.push_back(job);
         drop(queue);
         self.try_start_next(app_handle);
@@ -1026,6 +1043,31 @@ mod pause_tests {
                 pending: VecDeque::new(),
             }),
         }
+    }
+
+    #[tokio::test]
+    async fn the_queue_never_holds_one_entry_twice() {
+        let dir = test_dir("queue-holds");
+        let state = state_at(&dir);
+        let job = integrity_job(&state, &dir, None);
+        let id = job.id;
+        let mut queue = state.queue.lock().unwrap();
+        assert!(!queue.holds(id));
+        queue.pending.push_back(job);
+        assert!(queue.holds(id), "a waiting entry is held");
+        queue.pending.clear();
+        let running = tauri::async_runtime::spawn(std::future::pending::<()>());
+        queue.active.insert(id, running);
+        assert!(queue.holds(id), "a running entry is held");
+        let finished = tauri::async_runtime::spawn(async {});
+        let deadline = Instant::now() + std::time::Duration::from_secs(5);
+        while !finished.inner().is_finished() && Instant::now() < deadline {
+            std::thread::yield_now();
+        }
+        queue.active.insert(id, finished);
+        assert!(!queue.holds(id), "a finished task no longer holds its entry");
+        drop(queue);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     fn integrity_job(state: &AppState, dir: &Path, expected: Option<&str>) -> QueuedDownload {
