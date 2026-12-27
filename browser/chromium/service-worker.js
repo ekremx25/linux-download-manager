@@ -191,7 +191,25 @@ async function saveCaptureDiagnostic(tabId, page) {
 
 chrome.action.setBadgeBackgroundColor({ color: BADGE_COLOR });
 
+const VIDEO_TOGGLE = "linux-download-manager.video-buttons";
+function syncVideoToggle(checked) {
+  chrome.contextMenus.update(VIDEO_TOGGLE, {checked}, () => void chrome.runtime.lastError);
+}
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.showVideoButtons) {
+    syncVideoToggle(changes.showVideoButtons.newValue !== false);
+  }
+});
+
 chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.create({
+    id: VIDEO_TOGGLE,
+    type: "checkbox",
+    title: "Show video download button",
+    contexts: ["action"],
+    checked: true
+  });
+  chrome.storage.local.get("showVideoButtons").then(saved => syncVideoToggle(saved.showVideoButtons !== false));
   chrome.contextMenus.create({id: "linux-download-manager.diagnostics", title: "Export capture diagnostics", contexts: ["action"]});
   chrome.contextMenus.create({
     id: MENU_DOWNLOAD_LINK,
@@ -227,6 +245,10 @@ chrome.action.onClicked.addListener((tab) => {
 });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId === VIDEO_TOGGLE) {
+    chrome.storage.local.set({showVideoButtons: info.checked}).catch(() => syncVideoToggle(info.wasChecked));
+    return;
+  }
   if (info.menuItemId === "linux-download-manager.diagnostics") {
     saveCaptureDiagnostic(tab?.id, tab?.url);
     return;
