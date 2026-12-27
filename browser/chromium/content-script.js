@@ -312,7 +312,7 @@ function placeAbovePlayer(button, element) {
     }
   }
   const visible = rect && rect.width >= 80 && rect.height >= 60 &&
-    rect.bottom > 48 && rect.top < window.innerHeight &&
+    rect.top >= 52 && rect.top < window.innerHeight &&
     rect.right > 0 && rect.left < window.innerWidth && !document.fullscreenElement;
   button.hidden = !visible;
   if (!visible) return;
