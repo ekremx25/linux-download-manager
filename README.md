@@ -1,71 +1,24 @@
-<p align="center">
-  <img src="src-tauri/icons/icon.png" width="88" alt="Linux Download Manager">
-</p>
-<h1 align="center">Linux Download Manager</h1>
-<p align="center">
-  Download files, capture videos and manage your queue from one Linux desktop app.<br>
-  Parallel transfers · Chrome & Firefox integration · Video and audio downloads
-</p>
-<p align="center">
-  <a href="https://github.com/ekremx25/linux-download-manager/releases/latest"><strong>Download the latest release</strong></a> ·
-  <a href="#install">Installation</a> ·
-  <a href="#browser-extensions">Browser extensions</a> ·
-  <a href="#troubleshooting">Help</a>
-</p>
+# Mac Download Manager · 0.3.2
 
-## Latest release — v0.3.0
+[Download the Intel DMG](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.2-macos/MacDownloadManager-0.3.2-macos-x86_64.dmg) · [SHA256SUMS-macos](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.2-macos/SHA256SUMS-macos) · [Release notes](https://github.com/ekremx25/linux-download-manager/releases/tag/v0.3.2-macos) · [Linux packages](https://github.com/ekremx25/linux-download-manager/tree/main#download)
 
-**The current version is available on the `main` branch and as ready-to-use Linux packages.**
-
-[**Download AppImage**](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.0/Linux_Download_Manager-0.3.0-yt-dlp-x86_64.AppImage) · [**Download installer**](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.0/LinuxDownloadManager-0.3.0-linux-x86_64.tar.gz) · [Release notes](https://github.com/ekremx25/linux-download-manager/releases/tag/v0.3.0)
-
-This is a security and reliability release. LDM no longer downloads programs when it starts, keeps your yt-dlp configuration untouched, stores its data privately, and refuses to resume a download whose file changed on the server. The updated AppImage and installer archive include yt-dlp 2026.10.26 and install it offline when the user helper is missing.
-
-The AppImage and installer archive were rebuilt on **2026-11-04** from commit [`eb06544`](https://github.com/ekremx25/linux-download-manager/commit/eb06544433f1a3c47ed747c719f9e82fb9686239), adding Sheila player stream capture and fixing FFmpeg/ffprobe failures caused by inherited AppImage library paths. Both include yt-dlp 2026.10.26. The download filenames are unchanged; download your package again to get these fixes, restart LDM, and reload the browser extension. Verify your download with `SHA256SUMS`.
-
-Choose **AppImage** for a portable application or **installer** for desktop installation. Both packages target **Linux x86_64**.
+The macOS branch targets Intel Macs running macOS 11 or later. Apple Silicon is untested. The app is ad-hoc signed and has not been notarized by Apple.
 
 ## Install
 
-**Current release: v0.3.0 · Linux x86_64**
+1. Download both files above. In their directory run `shasum -a 256 -c SHA256SUMS-macos` and check for `OK`.
+2. Quit the previous version from the menu bar. Open the DMG and drag **Mac Download Manager** to **Applications**.
+3. Launch the app once to prepare the browser files and download its helper tools. [macOS setup](https://github.com/ekremx25/linux-download-manager/tree/main#install-on-macos)
+4. Reload the extension in Chrome or Edge, or load the updated Firefox ZIP from Documents. Refresh your video tabs.
 
-| Package | Download | How to launch |
-| --- | --- | --- |
-| Portable AppImage | [Linux_Download_Manager-0.3.0-yt-dlp-x86_64.AppImage](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.0/Linux_Download_Manager-0.3.0-yt-dlp-x86_64.AppImage) | Make executable, then open it. |
-| Desktop installer | [LinuxDownloadManager-0.3.0-linux-x86_64.tar.gz](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.0/LinuxDownloadManager-0.3.0-linux-x86_64.tar.gz) | Extract, then run `Install.desktop` or `bash Install.sh`. |
-| Checksums | [SHA256SUMS](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.0/SHA256SUMS) | Run `sha256sum --ignore-missing -c SHA256SUMS` beside your download. |
+## Browser extensions
 
-### AppImage
+Use **Show video download button** in the popup or the toolbar icon’s right-click menu to hide or restore video controls. File capture works independently. Version 0.3.2 also fixes the narrow popup in Edge.
 
-```bash
-chmod +x Linux_Download_Manager-0.3.0-yt-dlp-x86_64.AppImage
-./Linux_Download_Manager-0.3.0-yt-dlp-x86_64.AppImage
-```
+[Browser setup](https://github.com/ekremx25/linux-download-manager/tree/main#browser-extensions) · [Troubleshooting](https://github.com/ekremx25/linux-download-manager/tree/main#troubleshooting)
 
-Keep the AppImage in a permanent location, such as `~/Applications`: browser integration and desktop autostart use its path. If FUSE is unavailable, launch with `--appimage-extract-and-run`.
-
-Release packages are built on Ubuntu 22.04. The AppImage targets Ubuntu 22.04+ and compatible x86_64 Linux distributions; compatibility with every distribution is not guaranteed. The installer archive uses your system's GTK3 and WebKitGTK 4.1 libraries. If those are incompatible, build from source below.
-
-**Video tools:** FFmpeg is needed for merging and conversion. Supported site extraction also uses yt-dlp and a JavaScript runtime. The AppImage does not install system packages; the source/archive installer can install dependencies with `pacman`, `apt` or `dnf`. The AppImage installs its bundled yt-dlp on first launch; the archive installs it when you run `Install.sh`, including with `--no-deps`. Both use `~/.local/bin/yt-dlp` and preserve an existing user helper. This needs no network or sudo for yt-dlp itself. System Python 3, FFmpeg and Node or Deno are still required. Runtime options are passed per invocation without rewriting your shared yt-dlp configuration.
-
-**Browser integration:** installing or launching LDM prepares the extension files. Complete the one-time browser steps below to activate them.
-
-### Arch Linux / CachyOS package
-
-An AUR-style source package is available in [`packaging/aur`](packaging/aur/README.md).
-It uses pacman-managed dependencies and installs to `/usr`. See that guide for
-local installation and publication status; a recipe in this repository alone
-does not make the package available through `yay`.
-
-### Build from source
-
-```bash
-git clone https://github.com/ekremx25/linux-download-manager.git
-cd linux-download-manager
-./install.sh
-```
-
-Run as your normal user. The installer requests `sudo` for system dependencies and installs LDM under `~/.local/bin`. Building requires Rust and GTK3/WebKitGTK 4.1 development libraries. Launch **Linux Download Manager** from your applications menu.
+<details>
+<summary>Linux reference and earlier release notes</summary>
 
 ## See it in action
 
@@ -162,7 +115,7 @@ The DNS recovery uses Cloudflare DNS-over-HTTPS only after a connection error. I
 
 Website support depends on stream detection, yt-dlp and access requirements. Some embedded players need to start playing before LDM can detect their stream. Resume and parallel transfer support depend on the source.
 
-## Browser extensions
+## Linux browser extensions
 
 Install or launch the desktop app first. LDM prepares these files in your system Documents directory (usually `~/Documents`):
 
@@ -311,3 +264,5 @@ path to avoid the same error without recompiling the application.
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+</details>
