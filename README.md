@@ -20,15 +20,17 @@
 
 <a id="download"></a>
 
-## 📦 Downloads · 0.3.1
+## 📦 Downloads · 0.3.2
+
+**New in 0.3.2** · Toggle **Show video download button** from the extension popup or the toolbar icon’s right-click menu. The setting persists across sessions and leaves file capture unchanged. The popup now fits Edge correctly.
 
 | Platform | Choose this for | Downloads | SHA-256 |
 |---|---|:---:|:---:|
-| **Linux** x86_64 | Portable app · recommended | [**AppImage**](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.1/Linux_Download_Manager-0.3.1-yt-dlp-x86_64.AppImage) | [SHA256SUMS](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.1/SHA256SUMS) |
-| **Linux** x86_64 | Desktop installer | [**tar.gz**](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.1/LinuxDownloadManager-0.3.1-linux-x86_64.tar.gz) | [SHA256SUMS](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.1/SHA256SUMS) |
-| **macOS** 11+ · Intel | Mac Download Manager | [**DMG**](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.1-macos/MacDownloadManager-0.3.1-macos-x86_64.dmg) | [SHA256SUMS-macos](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.1-macos/SHA256SUMS-macos) |
+| **Linux** x86_64 | Portable app · recommended | [**AppImage**](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.2/Linux_Download_Manager-0.3.2-yt-dlp-x86_64.AppImage) | [SHA256SUMS](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.2/SHA256SUMS) |
+| **Linux** x86_64 | Desktop installer | [**tar.gz**](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.2/LinuxDownloadManager-0.3.2-linux-x86_64.tar.gz) | [SHA256SUMS](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.2/SHA256SUMS) |
+| **macOS** 11+ · Intel | Mac Download Manager | [**DMG**](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.2-macos/MacDownloadManager-0.3.2-macos-x86_64.dmg) | [SHA256SUMS-macos](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.2-macos/SHA256SUMS-macos) |
 
-Apple Silicon is untested. [Linux 0.3.1](https://github.com/ekremx25/linux-download-manager/releases/tag/v0.3.1) · [macOS 0.3.1](https://github.com/ekremx25/linux-download-manager/releases/tag/v0.3.1-macos) · [Release history](https://github.com/ekremx25/linux-download-manager/releases)
+Apple Silicon is untested. [Linux 0.3.2](https://github.com/ekremx25/linux-download-manager/releases/tag/v0.3.2) · [macOS 0.3.2](https://github.com/ekremx25/linux-download-manager/releases/tag/v0.3.2-macos) · [Release history](https://github.com/ekremx25/linux-download-manager/releases)
 
 | Download library | Connection details |
 |:---:|:---:|
@@ -41,8 +43,8 @@ Apple Silicon is untested. [Linux 0.3.1](https://github.com/ekremx25/linux-downl
 ### AppImage
 
 ```bash
-chmod +x Linux_Download_Manager-0.3.1-yt-dlp-x86_64.AppImage
-./Linux_Download_Manager-0.3.1-yt-dlp-x86_64.AppImage
+chmod +x Linux_Download_Manager-0.3.2-yt-dlp-x86_64.AppImage
+./Linux_Download_Manager-0.3.2-yt-dlp-x86_64.AppImage
 ```
 
 Keep the AppImage in a permanent place such as `~/Applications`: the browser integration and autostart use its path.
@@ -116,6 +118,8 @@ LDM can see their stream.
 <a id="browser-extensions"></a>
 
 ## 🌐 Browser extensions
+
+**Upgrading from an earlier version?** Quit the old app completely. Launch 0.3.2 once, reload the extension and refresh your video tabs. In Firefox, reload the new ZIP from Documents.
 
 [English setup guide](docs/extension-install-en.md) · [Türkçe kurulum rehberi](docs/extension-install-tr.md)
 

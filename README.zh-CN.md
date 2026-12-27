@@ -20,15 +20,17 @@
 
 <a id="download"></a>
 
-## 📦 下载 · 0.3.1
+## 📦 下载 · 0.3.2
+
+**0.3.2 新功能** · 在扩展弹窗或工具栏图标的右键菜单中切换 **Show video download button**。设置会保留，不影响文件自动接管。Edge 弹窗宽度问题已修复。
 
 | 平台 | 用途 | 下载 | SHA-256 |
 |---|---|:---:|:---:|
-| **Linux** x86_64 | 便携版 · 推荐 | [**AppImage**](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.1/Linux_Download_Manager-0.3.1-yt-dlp-x86_64.AppImage) | [SHA256SUMS](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.1/SHA256SUMS) |
-| **Linux** x86_64 | 桌面安装包 | [**tar.gz**](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.1/LinuxDownloadManager-0.3.1-linux-x86_64.tar.gz) | [SHA256SUMS](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.1/SHA256SUMS) |
-| **macOS** 11+ · Intel | Mac Download Manager | [**DMG**](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.1-macos/MacDownloadManager-0.3.1-macos-x86_64.dmg) | [SHA256SUMS-macos](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.1-macos/SHA256SUMS-macos) |
+| **Linux** x86_64 | 便携版 · 推荐 | [**AppImage**](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.2/Linux_Download_Manager-0.3.2-yt-dlp-x86_64.AppImage) | [SHA256SUMS](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.2/SHA256SUMS) |
+| **Linux** x86_64 | 桌面安装包 | [**tar.gz**](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.2/LinuxDownloadManager-0.3.2-linux-x86_64.tar.gz) | [SHA256SUMS](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.2/SHA256SUMS) |
+| **macOS** 11+ · Intel | Mac Download Manager | [**DMG**](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.2-macos/MacDownloadManager-0.3.2-macos-x86_64.dmg) | [SHA256SUMS-macos](https://github.com/ekremx25/linux-download-manager/releases/download/v0.3.2-macos/SHA256SUMS-macos) |
 
-尚未在 Apple Silicon 上测试。 [Linux 0.3.1](https://github.com/ekremx25/linux-download-manager/releases/tag/v0.3.1) · [macOS 0.3.1](https://github.com/ekremx25/linux-download-manager/releases/tag/v0.3.1-macos) · [全部版本](https://github.com/ekremx25/linux-download-manager/releases)
+尚未在 Apple Silicon 上测试。 [Linux 0.3.2](https://github.com/ekremx25/linux-download-manager/releases/tag/v0.3.2) · [macOS 0.3.2](https://github.com/ekremx25/linux-download-manager/releases/tag/v0.3.2-macos) · [全部版本](https://github.com/ekremx25/linux-download-manager/releases)
 
 | 下载列表 | 连接详情 |
 |:---:|:---:|
@@ -41,8 +43,8 @@
 将 AppImage 放到固定目录后，在该目录打开终端。浏览器扩展和自动启动会使用这个路径。
 
 ```bash
-chmod +x Linux_Download_Manager-0.3.1-yt-dlp-x86_64.AppImage
-./Linux_Download_Manager-0.3.1-yt-dlp-x86_64.AppImage
+chmod +x Linux_Download_Manager-0.3.2-yt-dlp-x86_64.AppImage
+./Linux_Download_Manager-0.3.2-yt-dlp-x86_64.AppImage
 ```
 
 如果缺少 FUSE，在启动命令后添加 `--appimage-extract-and-run`。如需桌面安装，解压后运行 `bash Install.sh`。下载视频需要 FFmpeg、Python 3 和 Node 或 Deno。
@@ -56,6 +58,8 @@ chmod +x Linux_Download_Manager-0.3.1-yt-dlp-x86_64.AppImage
 <a id="browser-extensions"></a>
 
 ## 🌐 浏览器扩展
+
+**从旧版升级时**，请完全退出应用，启动一次 0.3.2，重新加载扩展并刷新视频页面。在 Firefox 中，请重新载入“文稿”中的新版 ZIP 文件。
 
 首次运行应用后，扩展文件会出现在“文稿”目录中。
 
