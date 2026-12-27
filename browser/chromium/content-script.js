@@ -79,6 +79,7 @@ function disconnectExtension() {
   window.clearTimeout(mediaScanTimer);
   clearCaptureTimeout();
   pageObserver?.disconnect();
+  closeQualityPicker();
   hoverButton?.remove();
   mediaOverlayRoot?.remove();
   for (const button of siteDownloadButtons.values()) button.remove();
@@ -109,6 +110,37 @@ function sendExtensionMessage(message, callback) {
 }
 
 const siteDownloadButtons = new Map();
+
+let videoButtonsVisible = true;
+function setVideoButtonsVisible(visible) {
+  if (extensionDisconnected || visible === videoButtonsVisible) return;
+  videoButtonsVisible = visible;
+  if (visible) {
+    refreshMediaOverlay();
+    return;
+  }
+  window.clearTimeout(mediaRefreshTimer);
+  mediaRefreshTimer = null;
+  closeQualityPicker();
+  hideHoverButton();
+  mediaOverlayRoot?.replaceChildren();
+  for (const button of siteDownloadButtons.values()) button.remove();
+  siteDownloadButtons.clear();
+}
+
+function observeVideoVisibility() {
+  // Avoid a flash of controls before loading the saved preference.
+  videoButtonsVisible = false;
+  let changed = false;
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local' || !changes.showVideoButtons) return;
+    changed = true;
+    setVideoButtonsVisible(changes.showVideoButtons.newValue !== false);
+  });
+  chrome.storage.local.get('showVideoButtons').then(saved => {
+    if (!changed) setVideoButtonsVisible(saved.showVideoButtons !== false);
+  }).catch(() => {});
+}
 
 bootstrap();
 
@@ -213,6 +245,7 @@ function bootstrap() {
     return;
   }
 
+  observeVideoVisibility();
   createHoverButton();
   createMediaOverlay();
   createToastRoot();
@@ -312,7 +345,7 @@ function placeAbovePlayer(button, element) {
     }
   }
   const visible = rect && rect.width >= 80 && rect.height >= 60 &&
-    rect.top >= 52 && rect.top < window.innerHeight &&
+    rect.bottom > 48 && (button.id !== "ldm-yt-download-btn" || rect.top >= 52) && rect.top < window.innerHeight &&
     rect.right > 0 && rect.left < window.innerWidth && !document.fullscreenElement;
   button.hidden = !visible;
   if (!visible) return;
@@ -379,6 +412,7 @@ function hasInlineButtons() {
 }
 
 function handlePointerOver(event) {
+  if (!videoButtonsVisible) return;
   if (hasInlineButtons()) return;
 
   const candidate = extractCandidateFromPoint(event);
@@ -427,6 +461,7 @@ function isYtdlpSupportedSite() {
 }
 
 function showQualityPicker(candidate, anchorElement) {
+  if (!videoButtonsVisible) return;
   closeQualityPicker();
 
   const qualities = [
@@ -518,6 +553,7 @@ function showQualityPicker(candidate, anchorElement) {
 }
 
 function showDetectedMediaPicker(candidate, anchorElement, options) {
+  if (!videoButtonsVisible) return;
   closeQualityPicker();
   const picker = document.createElement("div");
   picker.id = "ldm-quality-picker";
@@ -698,6 +734,7 @@ function pulseHoverButton() {
 }
 
 function repositionHoverButton() {
+  if (!videoButtonsVisible) return;
   refreshSiteButtonPositions();
   if (mediaOverlayRoot?.childElementCount > 0 ||
       Array.from(siteDownloadButtons.values()).some(button => button.isConnected && !button.hidden)) {
@@ -836,6 +873,7 @@ function scheduleMediaRefresh() {
 }
 
 function scheduleMediaOverlayRefresh() {
+  if (!videoButtonsVisible) return;
   if (extensionDisconnected || document.hidden || mediaRefreshTimer) return;
 
   mediaRefreshTimer = window.setTimeout(() => {
@@ -941,6 +979,7 @@ function extractCandidateFromTarget(target) {
 }
 
 function refreshMediaOverlay() {
+  if (!videoButtonsVisible) return;
   if (!mediaOverlayRoot) {
     return;
   }

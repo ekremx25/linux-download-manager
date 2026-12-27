@@ -6,8 +6,16 @@ function error(message){$('error').hidden=!message;$('error').textContent=messag
 function size(n){if(n==null)return '—';let i=0;while(n>=1024&&i<4){n/=1024;i++;}return `${n.toFixed(i?1:0)} ${['B','KB','MB','GB','TB'][i]}`;}
 function node(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 async function action(payload){busy=true;try{const result=await sendNative(payload);if(!result?.ok)throw new Error(result?.error||'Application unavailable');error('');return true;}catch(e){error(String(e));return false;}finally{busy=false;}}
-function transferButton(label, symbol, command, id) {
-  const button = node('button', '', symbol);
+function transferButton(label, command, id) {
+  const button = node('button');
+  const ns = 'http://www.w3.org/2000/svg';
+  const icon = document.createElementNS(ns, 'svg');
+  icon.setAttribute('class', 'glyph');
+  icon.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS(ns, 'use');
+  use.setAttribute('href', '#' + command + '-icon');
+  icon.append(use);
+  button.append(icon);
   button.title = label;
   button.setAttribute('aria-label', label);
   button.onclick = async () => {
@@ -25,7 +33,9 @@ function downloadRow(item) {
   row.dataset.state = item.status;
   const info = node('div', 'info');
   const line = node('div', 'line');
-  const name = node('div', 'name', item.name);
+  const name = node('div', 'filename');
+  const suffix = item.name.match(/\.[a-z0-9]{1,8}$/i)?.[0] || '';
+  name.append(node('span', 'name', item.name.slice(0, item.name.length - suffix.length)), suffix);
   name.title = item.name;
   line.append(name, node('span', 'percent'));
 
@@ -38,9 +48,9 @@ function downloadRow(item) {
   const controls = node('div', 'actions');
   const paused = ['paused', 'failed', 'cancelled'].includes(item.status);
   controls.append(
-    paused ? transferButton('Resume', '▶', 'resume', item.id)
-           : transferButton('Pause', 'Ⅱ', 'pause', item.id),
-    transferButton('Cancel', '✕', 'cancel', item.id)
+    paused ? transferButton('Resume', 'resume', item.id)
+           : transferButton('Pause', 'pause', item.id),
+    transferButton('Cancel', 'cancel', item.id)
   );
   row.append(info, controls);
   return row;
@@ -71,9 +81,9 @@ function renderTransfers(rows) {
       bar.firstChild.style.width = pct + '%';
     }
     row.querySelector('.percent').textContent = pct == null ? '' : pct + '%';
-    const state = item.status === 'in_progress' ? 'Downloading' : item.status.replaceAll('_', ' ');
+    const state = item.status === 'in_progress' ? 'Downloading' : item.status.replaceAll('_', ' ').replace(/^./, c => c.toUpperCase());
     const parts = [state, size(done) + (item.totalBytes ? ' / ' + size(item.totalBytes) : '')];
-    if (item.speedBytesPerSecond) parts.push(size(item.speedBytesPerSecond) + '/s');
+    if (rows.length > 1 && item.speedBytesPerSecond) parts.push(size(item.speedBytesPerSecond) + '/s');
     row.querySelector('.meta').textContent = parts.join(' · ');
   });
 }
@@ -134,3 +144,31 @@ if(/(^|\.)youtube\.com$/.test(new URL(tab.url).hostname)){
 }
 const ok=await action({url:tab.url,forceYtdlp:true,sourcePageUrl:tab.url,sourceTitle:tab.title,transfer});if(ok)$('page-video').textContent='Added to downloads';};
 init().catch(e=>error(String(e)));const timer=setInterval(()=>{if(!document.hidden)refresh();},2000);window.addEventListener('unload',()=>clearInterval(timer));
+
+// This setting belongs to the browser, even when the native host is offline.
+async function setupVideoVisibility() {
+  const toggle = $('video-buttons');
+  let changed = false;
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local' || !changes.showVideoButtons) return;
+    changed = true;
+    toggle.checked = changes.showVideoButtons.newValue !== false;
+  });
+  const saved = await chrome.storage.local.get('showVideoButtons');
+  if (!changed) toggle.checked = saved.showVideoButtons !== false;
+  toggle.closest('label').hidden = false;
+  toggle.disabled = false;
+  toggle.onchange = async () => {
+    const enabled = toggle.checked;
+    toggle.disabled = true;
+    try {
+      await chrome.storage.local.set({showVideoButtons: enabled});
+    } catch {
+      toggle.checked = !enabled;
+      error('Could not save video button visibility.');
+    } finally {
+      toggle.disabled = false;
+    }
+  };
+}
+if (chrome.storage?.local) setupVideoVisibility().catch(() => error('Could not load video button visibility.'));
