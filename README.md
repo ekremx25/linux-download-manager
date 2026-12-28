@@ -236,14 +236,18 @@ MIT — see [LICENSE](LICENSE).
 <details>
 <summary>❤️ Support the project</summary>
 
-> ### Support
-> **If this project helps you, a small donation would mean a lot: I'd like to buy a plane ticket to spend New Year's with my family. Thank you! 🙂**
+> ### ❤️ Support this project
+> I build and maintain my projects in my free time. To keep them going, I need your help. If this project is useful to you, even a small donation makes a real difference. Thank you for your support! 🙏
 >
-> **PayPal:** [☕ $5](https://paypal.me/EdenEko/5USD) · [$10](https://paypal.me/EdenEko/10USD) · [$15](https://paypal.me/EdenEko/15USD) · [$20](https://paypal.me/EdenEko/20USD) · [any amount](https://paypal.me/EdenEko)
+> **PayPal:** [$5](https://paypal.me/EdenEko/5USD) · [$10](https://paypal.me/EdenEko/10USD) · [$15](https://paypal.me/EdenEko/15USD) · [$20](https://paypal.me/EdenEko/20USD) · [any amount](https://paypal.me/EdenEko)
 >
-> **USDT (TRC20 / Tron): `TNgv4mS487ehi96rg5TF5Lgij9fbtASXMM`**
+> **Bitcoin (BTC, SegWit):** `bc1q0kawe2uadjrdy5rskaytcqqj88zxksqj98rn4q`
 >
-> **Send USDT on the TRC20 (Tron) network only; funds sent on another network can be lost.**
+> **Ethereum (ETH, ERC20):** `0xe0705bcb96bfa2e753a107723e35c068b439812f`
+>
+> **USDT (TRC20 / Tron):** `TNgv4mS487ehi96rg5TF5Lgij9fbtASXMM`
+>
+> Please use only the network shown for each address. Funds sent on another network can be lost.
 
 </details>
 
